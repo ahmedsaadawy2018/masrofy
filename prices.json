@@ -1,12 +1,13 @@
 {
-  "updated_at": "2026-12-14T18:21:48+02:00",
-  "updated_label": "الاثنين 14 ديسمبر 2026 · 6:21 م",
+  "updated_at": "2026-12-14T18:24:33+02:00",
+  "updated_label": "الاثنين 14 ديسمبر 2026 · 6:24 م",
   "stale_after_hours": 3,
   "estimated": false,
   "source_gold": {
-    "name": "eدهب",
+    "name": "eDahab",
     "url": "https://edahabapp.com/prices-dashboard",
-    "note": "سعر البيع للجرام في السوق المصري"
+    "note": "سعر البيع",
+    "updated_at": "2026-12-14T18:24:00+02:00"
   },
   "source_fx": {
     "name": "currency-api (احتياطي)",
@@ -16,7 +17,7 @@
   "sources": [
     {
       "what": "ذهب الصاغة (24/21/18 والجنيه)",
-      "from": "eدهب",
+      "from": "eDahab",
       "url": "https://edahabapp.com/prices-dashboard",
       "used": true
     },
@@ -47,6 +48,6 @@
     "delta": -0.24,
     "threshold": 0.5,
     "last_hour_value": 54.02,
-    "last_hour_at": "2026-12-14T16:00:00+02:00"
+    "last_hour_at": "2026-12-14T18:24:28+02:00"
   }
 }
