@@ -204,3 +204,5 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   box-shadow:0 8px 22px rgba(180,83,9,.35);text-align:center;
 }
 .update-bar[hidden]{display:none}
+
+.dbg{font-size:10.5px;color:#a8b6b3;letter-spacing:.2px;direction:ltr;display:inline-block}
