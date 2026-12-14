@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '6';
+  var VERSION = '7';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -122,7 +122,7 @@
     var t = el.note;
     if (!t || !t.style) return;
     t.style.height = 'auto';
-    t.style.height = Math.max(92, Math.min(220, t.scrollHeight)) + 'px';
+    t.style.height = Math.max(92, Math.min(260, t.scrollHeight)) + 'px';
   }
 
   function toast(msg, isErr) {
