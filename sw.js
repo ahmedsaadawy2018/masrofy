@@ -1,4 +1,4 @@
-var CACHE = 'masrofy-v3';
+var CACHE = 'masrofy-v5';
 var ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,12 @@ self.addEventListener('activate', function (e) {
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
+      .then(function () { return self.clients.matchAll({ type: 'window' }); })
+      .then(function (list) {
+        list.forEach(function (client) {
+          try { client.navigate(client.url); } catch (e) {}
+        });
+      })
   );
 });
 
@@ -29,7 +35,7 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   if (req.url.indexOf('prices.json') !== -1) {
-    e.respondWith(fetch(req).then(function (res) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(req, copy); });
       return res;
@@ -37,7 +43,7 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(function () { return caches.match('./index.html'); }));
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(function () { return caches.match('./index.html'); }));
     return;
   }
   e.respondWith(
