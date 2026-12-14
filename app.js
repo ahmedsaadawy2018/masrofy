@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '11';
+  var VERSION = '12';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -55,6 +55,7 @@
     pricesAge: document.getElementById('pricesAge'),
     goldRows: document.getElementById('goldRows'),
     fxRows: document.getElementById('fxRows'),
+    fxAlert: document.getElementById('fxAlert'),
     pricesNote: document.getElementById('pricesNote'),
     appVersion: document.getElementById('appVersion'),
     dbgView: document.getElementById('dbgView'),
@@ -588,6 +589,32 @@
     if (node) node.textContent = text;
   }
 
+  function fxDelta(p) {
+    var u = p.usd_change || {};
+    var prev = typeof u.previous_close === 'number' ? u.previous_close : null;
+    var cur = p.fx && typeof p.fx.USD === 'number' ? p.fx.USD : null;
+    var threshold = typeof u.threshold === 'number' ? u.threshold : 0.5;
+    var delta = typeof u.delta === 'number' ? u.delta : (prev !== null && cur !== null ? cur - prev : null);
+    if (delta === null) return null;
+    delta = Math.round(delta * 100) / 100;
+    var when = '';
+    if (u.previous_date) {
+      var d = new Date(u.previous_date + 'T00:00:00');
+      var y = new Date();
+      y.setHours(0, 0, 0, 0);
+      y.setDate(y.getDate() - 1);
+      if (!isNaN(d.getTime()) && d.getTime() === y.getTime()) when = 'عن امبارح';
+      else if (!isNaN(d.getTime())) when = 'عن ' + d.getDate() + '/' + (d.getMonth() + 1);
+    }
+    var tone = delta > 0.0001 ? 'up' : (delta < -0.0001 ? 'down' : 'flat');
+    var arrow = tone === 'up' ? '\u25B2' : (tone === 'down' ? '\u25BC' : '\u00B7');
+    var num = (delta > 0 ? '+' : delta < 0 ? '-' : '') + Math.abs(delta).toFixed(2);
+    return {
+      tone: tone, arrow: arrow, num: num, when: when, delta: delta,
+      threshold: threshold, alert: Math.abs(delta) >= threshold - 1e-9
+    };
+  }
+
   function renderPrices(p) {
     if (!p || !p.gold) throw new Error('bad');
     var g = p.gold;
@@ -600,9 +627,30 @@
     el.goldRows.innerHTML = rows.join('');
 
     var fx = p.fx || {};
+    var usd = fxDelta(p);
     el.fxRows.innerHTML = Object.keys(FX_NAMES).filter(function (k) { return fx[k]; }).map(function (k) {
-      return priceRow(FX_NAMES[k], fmt(fx[k]), 'ج.م');
+      if (k !== 'USD' || !usd) return priceRow(FX_NAMES[k], fmt(fx[k]), 'ج.م');
+      var cls = 'prow has-delta' + (usd.alert ? ' palert' : '');
+      return '<div class="' + cls + '">' +
+        '<span class="pl">' + esc(FX_NAMES[k]) +
+          '<span class="psub"><span class="pdelta ' + usd.tone + '">' + esc(usd.arrow + ' ' + usd.num) + '</span>' +
+          (usd.when ? '<span class="pwhen">' + esc(usd.when) + '</span>' : '') +
+        '</span></span>' +
+        '<span class="pv">' + esc(fmt(fx[k])) + '<span class="pu">ج.م</span></span></div>';
     }).join('');
+
+    if (el.fxAlert) {
+      if (usd && usd.alert) {
+        el.fxAlert.hidden = false;
+        el.fxAlert.className = 'fx-alert ' + usd.tone;
+        el.fxAlert.textContent = 'الدولار ' + (usd.tone === 'up' ? 'زاد' : 'نزل') + ' ' + usd.num +
+          ' جنيه' + (usd.when ? ' ' + usd.when : '') + ' - أكتر من ' + usd.threshold + ' جنيه';
+      } else {
+        el.fxAlert.hidden = true;
+        el.fxAlert.className = 'fx-alert';
+        el.fxAlert.textContent = '';
+      }
+    }
 
     var when = p.updated_label || '';
     var hours = NaN;
@@ -617,12 +665,15 @@
     var staleText = 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.';
     var estimatedText = 'أسعار الدهب دي محسوبة من الأونصة والدولار (تقريبية) لأن سعر الصاغة مش متاح.';
     setNote(el.goldNote, p.estimated ? estimatedText : (stale ? staleText : 'سعر الجرام في الصاغة المصرية، والأونصة بالسعر العالمي.'));
-    setNote(el.fxNote, stale ? staleText : 'سعر العملة بالجنيه المصري.');
+    var thr = usd ? usd.threshold : 0.5;
+    setNote(el.fxNote, stale ? staleText
+      : 'سعر العملة بالجنيه المصري. التنبيه بيظهر لما الدولار يتحرك ' + thr + ' جنيه أو أكتر عن آخر سعر.');
   }
 
   function pricesUnavailable() {
     el.goldRows.innerHTML = '';
     el.fxRows.innerHTML = '';
+    if (el.fxAlert) { el.fxAlert.hidden = true; el.fxAlert.textContent = ''; }
     setAge(el.goldAge, '', false);
     setAge(el.fxAge, '', false);
     var msg = 'الأسعار غير متاحة دلوقتي - هتظهر أول ما النت يرجع.';
