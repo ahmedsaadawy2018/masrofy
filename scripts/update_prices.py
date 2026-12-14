@@ -88,8 +88,13 @@ def parse_edahab(html):
     out["g18"] = grab(r"عيار 18 بيع ([\d,\.]+)")
     out["pound"] = grab(r"الجنيه الذهب \(بدون مصنعية\) ([\d,\.]+)")
     out["ounce_usd"] = grab(r"الأونصة ([\d,\.]+)")
-    m = re.search(r"آخر تحديث: ?(\d{1,2}/\d{1,2}/\d{4}) ?(\d{1,2}:\d{2} ?[AP]M)", text)
-    out["stamp"] = (m.group(1) + " " + m.group(2)) if m else ""
+    m = re.search(r"آخر تحديث: ?(\d{1,2})/(\d{1,2})/(\d{4}) ?(\d{1,2}):(\d{2}) ?([AP]M)", text)
+    if m:
+        d, mo, y, hh, mi, ap = m.groups()
+        hour = int(hh) % 12 + (12 if ap == "PM" else 0)
+        out["stamp"] = "%s-%02d-%02dT%02d:%s:00+02:00" % (y, int(mo), int(d), hour, mi)
+    else:
+        out["stamp"] = ""
 
     if not all(out.get(k) for k in ("g24", "g21", "g18")):
         return {}
@@ -99,7 +104,6 @@ def parse_edahab(html):
     if out["g24"] < out["g21"] < out["g18"]:
         print("edahab: karats not ordered", out)
         return {}
-    out.pop("stamp", None)
     return out
 
 
@@ -342,8 +346,8 @@ def main():
     try:
         gold = fetch_edahab()
         if gold:
-            gold_source, gold_note = "eدهب", "سعر البيع للجرام في السوق المصري"
-            sources.append({"what": "ذهب الصاغة (24/21/18 والجنيه)", "from": "eدهب", "url": EDAHAB_URL, "used": True})
+            gold_source, gold_note = "eDahab", "سعر البيع"
+            sources.append({"what": "ذهب الصاغة (24/21/18 والجنيه)", "from": "eDahab", "url": EDAHAB_URL, "used": True})
     except Exception as exc:
         print("edahab failed:", exc)
 
@@ -371,8 +375,8 @@ def main():
             print("gold fallback failed:", exc)
             gold = None
         if gold:
-            gold_source = "مصدر احتياطي"
-            gold_note = "سعر احتياطي، eدهب مش متاح دلوقتي"
+            gold_source = "احتياطي"
+            gold_note = "سعر احتياطي، eDahab مش متاح دلوقتي"
             sources.append({"what": "ذهب الصاغة", "from": "احتياطي", "url": old_url, "used": True})
         else:
             print("no gold data; keeping the previous prices.json")
@@ -381,7 +385,7 @@ def main():
         gold["ounce_usd"] = round(gold["g24"] * OUNCE_GRAMS / fx["USD"], 2)
         estimated = True
 
-    if not dry and same_prices(prev, gold, fx) and hours_since(prev.get("updated_at")) < HEARTBEAT_HOURS:
+    if not dry and "--force" not in sys.argv and same_prices(prev, gold, fx) and hours_since(prev.get("updated_at")) < HEARTBEAT_HOURS:
         print("no price change and last update is fresh; nothing to commit")
         return 0
 
@@ -390,7 +394,10 @@ def main():
         "updated_label": arabic_label(now),
         "stale_after_hours": HEARTBEAT_HOURS,
         "estimated": estimated,
-        "source_gold": {"name": gold_source, "url": EDAHAB_URL if gold_source == "eدهب" else "", "note": gold_note},
+        "source_gold": {"name": gold_source,
+                        "url": EDAHAB_URL if gold_source == "eDahab" else "",
+                        "note": gold_note,
+                        "updated_at": gold.get("stamp") or ""},
         "source_fx": {"name": fx_source, "url": QNB_URL if fx_source == "QNB" else CURRENCY_API, "note": fx_note},
         "sources": sources,
         "gold": {
