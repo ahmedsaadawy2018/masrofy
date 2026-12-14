@@ -1,4 +1,4 @@
-var CACHE = 'masrofy-v5';
+var CACHE = 'masrofy-v6';
 var ASSETS = [
   './',
   './index.html',
