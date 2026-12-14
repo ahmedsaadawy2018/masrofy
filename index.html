@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<meta name="description" content="مصروفي - تسجيل المصروفات اليومية بسرعة">
+<meta name="description" content="مصروفي - تسجيل المصروفات اليومية وأسعار الدهب والعملات">
 <title>مصروفي</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="topbar">
@@ -24,99 +24,142 @@
 </header>
 
 <main>
-  <section class="card add-card">
-    <div class="amount-wrap">
-      <label for="amount">المبلغ</label>
-      <div class="amount-row">
-        <input id="amount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="المبلغ بالجنيه">
-        <span class="cur">ج.م</span>
+  <!-- المصروفات -->
+  <section class="view" id="view-expenses" role="tabpanel" aria-label="المصروفات">
+    <section class="card add-card">
+      <div class="amount-wrap">
+        <label for="amount">المبلغ</label>
+        <div class="amount-row">
+          <input id="amount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="المبلغ بالجنيه">
+          <span class="cur">ج.م</span>
+        </div>
       </div>
+
+      <div class="field">
+        <span class="field-lbl">التصنيف</span>
+        <div class="chips" id="catChips" role="group" aria-label="التصنيف"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="note">ملاحظة</label>
+        <textarea id="note" rows="2" placeholder="اختياري - تفاصيل المصروف" enterkeyhint="done"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="date">التاريخ</label>
+        <input id="date" type="date">
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">دفعت إزاي</span>
+        <div class="chips small" id="payChips" role="group" aria-label="طريقة الدفع"></div>
+      </div>
+
+      <button id="saveBtn" class="primary" type="button">سجّل المصروف</button>
+      <button id="cancelBtn" class="ghost" type="button" hidden>إلغاء التعديل</button>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <div class="month-strip">
+      <span id="monthLabel" class="ms-lbl"></span>
+      <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
     </div>
 
-    <div class="field">
-      <span class="field-lbl">التصنيف</span>
-      <div class="chips" id="catChips" role="group" aria-label="التصنيف"></div>
-    </div>
+    <section class="card">
+      <div class="card-head">
+        <h2>آخر المصروفات</h2>
+        <span class="muted" id="listCount"></span>
+      </div>
+      <p class="hint" style="margin:-4px 0 8px">دوس على أي مصروف عشان تعدّله.</p>
+      <ul id="list" class="list"></ul>
+      <p class="empty" id="emptyState">لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.</p>
+    </section>
 
-    <div class="field">
-      <label class="field-lbl" for="note">ملاحظة</label>
-      <textarea id="note" rows="2" placeholder="اختياري - تفاصيل المصروف" enterkeyhint="done"></textarea>
-    </div>
-
-    <div class="field">
-      <label class="field-lbl" for="date">التاريخ</label>
-      <input id="date" type="date">
-    </div>
-
-    <div class="field">
-      <span class="field-lbl">دفعت إزاي</span>
-      <div class="chips small" id="payChips" role="group" aria-label="طريقة الدفع"></div>
-    </div>
-
-    <button id="saveBtn" class="primary" type="button">سجّل المصروف</button>
-    <button id="cancelBtn" class="ghost" type="button" hidden>إلغاء التعديل</button>
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <section class="card">
+      <div class="card-head"><h2>النسخة الاحتياطية</h2></div>
+      <p class="hint">البيانات متخزنة على الموبايل نفسه. اعمل تصدير من وقت للتاني، ولو غيّرت الموبايل استورد الملف هنا.</p>
+      <div class="btnrow">
+        <button id="exportJson" type="button">تصدير JSON</button>
+        <button id="exportCsv" type="button">تصدير CSV</button>
+        <button id="importBtn" type="button">استيراد</button>
+        <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+      </div>
+      <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
+    </section>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>الشهر ده</h2>
-      <span class="muted" id="monthLabel"></span>
-    </div>
-    <div class="stats">
-      <div class="stat"><span class="stat-lbl">الإجمالي</span><strong id="statTotal">0</strong></div>
-      <div class="stat"><span class="stat-lbl">عدد المصروفات</span><strong id="statCount">0</strong></div>
-      <div class="stat"><span class="stat-lbl">أكبر تصنيف</span><strong id="statTop" class="small">-</strong></div>
-    </div>
-    <div id="catBreakdown" class="breakdown"></div>
+  <!-- الدهب -->
+  <section class="view" id="view-gold" role="tabpanel" aria-label="الدهب" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>أسعار الدهب في مصر</h2>
+        <span class="muted" id="goldAge"></span>
+      </div>
+      <div id="goldRows" class="plist"></div>
+      <p class="hint" id="goldNote" style="margin:12px 0 0"></p>
+    </section>
   </section>
 
-  <section class="card" id="pricesCard">
-    <div class="card-head">
-      <h2>الدهب والعملات</h2>
-      <span class="muted" id="pricesAge"></span>
-    </div>
-    <div id="goldRows" class="plist"></div>
-    <div class="psep"></div>
-    <div id="fxRows" class="plist"></div>
-    <p class="hint" id="pricesNote" style="margin:10px 0 0"></p>
+  <!-- العملات -->
+  <section class="view" id="view-fx" role="tabpanel" aria-label="العملات" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>العملات مقابل الجنيه</h2>
+        <span class="muted" id="fxAge"></span>
+      </div>
+      <div id="fxRows" class="plist"></div>
+      <p class="hint" id="fxNote" style="margin:12px 0 0"></p>
+    </section>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <h2>آخر المصروفات</h2>
-      <span class="muted" id="listCount"></span>
-    </div>
-    <p class="hint" style="margin:-4px 0 6px">دوس على أي مصروف عشان تعدّله.</p>
-    <ul id="list" class="list"></ul>
-    <p class="empty" id="emptyState">لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.</p>
-  </section>
+  <!-- الملخص -->
+  <section class="view" id="view-summary" role="tabpanel" aria-label="الملخص" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>ملخص الشهر</h2>
+        <span class="muted" id="sumMonthLabel"></span>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-lbl">الإجمالي</span><strong id="statTotal">0</strong></div>
+        <div class="stat"><span class="stat-lbl">عدد المصروفات</span><strong id="statCount">0</strong></div>
+        <div class="stat"><span class="stat-lbl">أكبر تصنيف</span><strong id="statTop" class="small">-</strong></div>
+      </div>
+    </section>
 
-  <section class="card">
-    <div class="card-head"><h2>النسخة الاحتياطية</h2></div>
-    <p class="hint">البيانات متخزنة على الموبايل نفسه. اعمل تصدير من وقت للتاني، ولو غيّرت الموبايل استورد الملف هنا.</p>
-    <div class="btnrow">
-      <button id="exportJson" type="button">تصدير JSON</button>
-      <button id="exportCsv" type="button">تصدير CSV</button>
-      <button id="importBtn" type="button">استيراد</button>
-      <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
-    </div>
-    <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
+    <section class="card">
+      <div class="card-head"><h2>التوزيع على التصنيفات</h2></div>
+      <div id="catBreakdown" class="breakdown"></div>
+    </section>
   </section>
-
-  <div class="sheet" id="confirmSheet" hidden>
-    <div class="sheet-card">
-      <p id="confirmText">تحذف المصروف ده؟</p>
-      <button id="confirmYes" class="primary danger" type="button">احذف</button>
-      <button id="confirmNo" class="ghost" type="button">إلغاء</button>
-    </div>
-  </div>
 
   <footer class="foot">
     <p>مصروفي - بياناتك على جهازك، مفيش حساب ومفيش سيرفر. <span id="appVersion"></span></p>
   </footer>
 </main>
 
-<script src="app.js?v=5"></script>
+<nav class="tabbar" role="tablist" aria-label="أقسام التطبيق">
+  <button class="tab" type="button" data-view="expenses" role="tab" aria-selected="true">
+    <span class="ti">💸</span><span class="tl">المصروفات</span>
+  </button>
+  <button class="tab" type="button" data-view="gold" role="tab" aria-selected="false">
+    <span class="ti">🥇</span><span class="tl">الدهب</span>
+  </button>
+  <button class="tab" type="button" data-view="fx" role="tab" aria-selected="false">
+    <span class="ti">💵</span><span class="tl">العملات</span>
+  </button>
+  <button class="tab" type="button" data-view="summary" role="tab" aria-selected="false">
+    <span class="ti">📊</span><span class="tl">الملخص</span>
+  </button>
+</nav>
+
+<div class="sheet" id="confirmSheet" hidden>
+  <div class="sheet-card">
+    <p id="confirmText">تحذف المصروف ده؟</p>
+    <button id="confirmYes" class="primary danger" type="button">احذف</button>
+    <button id="confirmNo" class="ghost" type="button">إلغاء</button>
+  </div>
+</div>
+
+<script src="app.js?v=6"></script>
 </body>
 </html>
