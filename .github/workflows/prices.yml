@@ -1,9 +1,9 @@
-name: تحديث أسعار الذهب والعملات
+name: تحديث أسعار الذهب والعملات (كل ساعة)
 
 on:
   schedule:
-    # كل يوم 8:00 صباحًا بتوقيت القاهرة
-    - cron: "0 6 * * *"
+    # كل ساعة عند الدقيقة 5 بتوقيت UTC
+    - cron: "5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
           git config user.name "masrofy-prices-bot"
           git config user.email "actions@users.noreply.github.com"
           if git diff --quiet -- prices.json; then
-            echo "لا يوجد تغيير في الأسعار"
+            echo "لا يوجد تغيير في الأسعار - مفيش كوميت"
             exit 0
           fi
           git add prices.json
