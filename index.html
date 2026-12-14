@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <header class="topbar">
@@ -44,6 +44,22 @@
       <div class="field">
         <label class="field-lbl" for="note">ملاحظة</label>
         <textarea id="note" rows="2" placeholder="اختياري - تفاصيل المصروف" enterkeyhint="done"></textarea>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">المنتج (اختياري)</span>
+        <div class="prod-row">
+          <input id="prodName" type="text" list="prodList" placeholder="اسم المنتج" autocomplete="off" aria-label="اسم المنتج">
+          <input id="prodQty" type="text" inputmode="decimal" placeholder="الكمية" autocomplete="off" aria-label="الكمية">
+          <select id="prodUnit" aria-label="الوحدة">
+            <option value="كيلو">كيلو</option>
+            <option value="قطعة">قطعة</option>
+            <option value="لتر">لتر</option>
+            <option value="علبة">علبة</option>
+            <option value="كرتونة">كرتونة</option>
+          </select>
+        </div>
+        <datalist id="prodList"></datalist>
       </div>
 
       <div class="field">
@@ -130,6 +146,29 @@
     </section>
   </section>
 
+  <!-- المنتجات -->
+  <section class="view" id="view-products" role="tabpanel" aria-label="المنتجات" hidden>
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth3" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="prodMonthLabel" class="ms-lbl"></span>
+        <span class="ms-val"><b id="prodSpend">0</b> ج.م · <span id="prodCount">0</span> منتج</span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth3" aria-label="الشهر اللي جاي">&#8250;</button>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h2>أكتر منتج بتشتريه</h2></div>
+      <p class="hint" id="prodTop" style="margin:0">-</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>المنتجات</h2><span class="muted">الكمية والمصروف</span></div>
+      <div id="prodBox" class="plist"></div>
+      <p class="empty" id="prodEmpty" hidden></p>
+    </section>
+  </section>
+
   <!-- الملخص -->
   <section class="view" id="view-summary" role="tabpanel" aria-label="الملخص" hidden>
     <div class="month-strip msnav">
@@ -175,6 +214,9 @@
   <button class="tab" type="button" data-view="fx" role="tab" aria-selected="false">
     <span class="ti">💵</span><span class="tl">العملات</span>
   </button>
+  <button class="tab" type="button" data-view="products" role="tab" aria-selected="false">
+    <span class="ti">🛒</span><span class="tl">المنتجات</span>
+  </button>
   <button class="tab" type="button" data-view="summary" role="tab" aria-selected="false">
     <span class="ti">📊</span><span class="tl">الملخص</span>
   </button>
@@ -188,6 +230,6 @@
   </div>
 </div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
