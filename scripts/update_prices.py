@@ -65,9 +65,46 @@ def extract_egypt(html):
     return out
 
 
+def load_previous():
+    try:
+        with open("prices.json", encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception as exc:
+        print("no previous prices.json:", exc)
+        return {}
+
+
+def usd_change_block(prev, new_usd, today):
+    """يقارن سعر الدولار الجديد بآخر سعر منشور، ويحفظه عشان يبقى هو الأساس بكرة.
+
+    - لو الملف القديم اتنشر في يوم تاني: السعر القديم هو previous_close.
+    - لو نفس اليوم (تشغيل تاني): بنسيب المقارنة زي ما هي عشان ما نضيّعش سعر امبارح.
+    """
+    prev_fx = (prev.get("fx") or {}).get("USD")
+    prev_block = prev.get("usd_change") or {}
+    prev_date = str(prev.get("updated_at") or "")[:10]
+    threshold = prev_block.get("threshold")
+    if not isinstance(threshold, (int, float)):
+        threshold = 0.5
+    if isinstance(prev_fx, (int, float)) and prev_date and prev_date != today:
+        previous_close, previous_date = round(float(prev_fx), 2), prev_date
+    elif isinstance(prev_block.get("previous_close"), (int, float)):
+        previous_close = round(float(prev_block["previous_close"]), 2)
+        previous_date = prev_block.get("previous_date") or ""
+    else:
+        previous_close, previous_date = round(float(new_usd), 2), ""
+    return {
+        "previous_close": previous_close,
+        "previous_date": previous_date,
+        "delta": round(round(float(new_usd), 2) - previous_close, 2),
+        "threshold": threshold,
+    }
+
+
 def main():
     dry = "--dry-run" in sys.argv
     now = datetime.datetime.now(CAIRO)
+    prev = load_previous()
     estimated = False
     sources = []
 
@@ -169,6 +206,7 @@ def main():
             "ounce_usd": ounce_usd,
         },
         "fx": fx,
+        "usd_change": usd_change_block(prev, fx["USD"], now.date().isoformat()),
     }
 
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
@@ -177,7 +215,9 @@ def main():
         return 0
     with open("prices.json", "w", encoding="utf-8") as fh:
         fh.write(text)
-    print("prices.json updated:", payload["updated_label"], "estimated:", estimated)
+    uc = payload["usd_change"]
+    print("prices.json updated:", payload["updated_label"], "estimated:", estimated,
+          "| USD", fx["USD"], "prev", uc["previous_close"], "delta", uc["delta"])
     return 0
 
 
