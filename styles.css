@@ -233,4 +233,8 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   .fx-alert.down{background:#3a211d;border-color:#5a302a;color:#ffb3a7}
 }
 
+.src{margin:10px 0 0;font-size:12px;color:var(--muted);font-weight:600}
+.srcwarn{color:#b45309}
+@media (prefers-color-scheme:dark){.srcwarn{color:#e0a252}}
+
 .dbg{font-size:10.5px;color:#a8b6b3;letter-spacing:.2px;direction:ltr;display:inline-block}
