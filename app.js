@@ -2,6 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
+  var VERSION = '5';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -47,7 +48,8 @@
     pricesAge: document.getElementById('pricesAge'),
     goldRows: document.getElementById('goldRows'),
     fxRows: document.getElementById('fxRows'),
-    pricesNote: document.getElementById('pricesNote')
+    pricesNote: document.getElementById('pricesNote'),
+    appVersion: document.getElementById('appVersion')
   };
 
   var state = load();
@@ -107,6 +109,13 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  function autoGrow() {
+    var t = el.note;
+    if (!t) return;
+    t.style.height = 'auto';
+    t.style.height = Math.max(92, Math.min(220, t.scrollHeight)) + 'px';
   }
 
   function toast(msg, isErr) {
@@ -259,6 +268,7 @@
     editingId = null;
     el.amount.value = '';
     el.note.value = '';
+    autoGrow();
     el.date.value = todayISO();
     if (!keepCat) selectedCat = CATS[0].id;
     selectedPay = PAYS[0];
@@ -563,9 +573,26 @@
   renderAll();
   loadPrices();
 
+  el.note.addEventListener('input', autoGrow);
+  autoGrow();
+  if (el.appVersion) el.appVersion.textContent = 'الإصدار ' + VERSION;
+
   if ('serviceWorker' in navigator) {
+    var reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=' + VERSION, { updateViaCache: 'none' })
+        .then(function (reg) {
+          reg.update().catch(function () {});
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') reg.update().catch(function () {});
+          });
+        })
+        .catch(function () {});
     });
   }
 })();
