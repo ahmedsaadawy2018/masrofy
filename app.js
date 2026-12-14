@@ -43,7 +43,11 @@
     exportCsv: document.getElementById('exportCsv'),
     importBtn: document.getElementById('importBtn'),
     importFile: document.getElementById('importFile'),
-    installBtn: document.getElementById('installBtn')
+    installBtn: document.getElementById('installBtn'),
+    pricesAge: document.getElementById('pricesAge'),
+    goldRows: document.getElementById('goldRows'),
+    fxRows: document.getElementById('fxRows'),
+    pricesNote: document.getElementById('pricesNote')
   };
 
   var state = load();
@@ -498,11 +502,66 @@
     installPrompt.userChoice.then(function () { installPrompt = null; el.installBtn.hidden = true; });
   });
 
+
+  /* ---------- prices (gold + fx) ---------- */
+
+  var FX_NAMES = { USD: 'دولار أمريكي', EUR: 'يورو', SAR: 'ريال سعودي', AED: 'درهم إماراتي', GBP: 'جنيه إسترليني' };
+
+  function priceRow(label, value, unit, cls) {
+    return '<div class="prow' + (cls ? ' ' + cls : '') + '"><span class="pl">' + esc(label) + '</span>' +
+      '<span class="pv">' + esc(value) + (unit ? '<span class="pu">' + esc(unit) + '</span>' : '') + '</span></div>';
+  }
+
+  function renderPrices(p) {
+    if (!p || !p.gold) throw new Error('bad');
+    var g = p.gold;
+    var rows = [];
+    if (g.g24) rows.push(priceRow('عيار 24', fmt(g.g24), 'ج.م / جرام'));
+    if (g.g21) rows.push(priceRow('عيار 21', fmt(g.g21), 'ج.م / جرام'));
+    if (g.g18) rows.push(priceRow('عيار 18', fmt(g.g18), 'ج.م / جرام'));
+    if (g.pound) rows.push(priceRow('الجنيه الذهب', fmt(g.pound), 'ج.م'));
+    if (g.ounce_usd) rows.push(priceRow('الأونصة عالمي', fmt(g.ounce_usd), '$'));
+    el.goldRows.innerHTML = rows.join('');
+
+    var fx = p.fx || {};
+    el.fxRows.innerHTML = Object.keys(FX_NAMES).filter(function (k) { return fx[k]; }).map(function (k) {
+      return priceRow(FX_NAMES[k], fmt(fx[k]), 'ج.م');
+    }).join('');
+
+    var when = p.updated_label || '';
+    var hours = NaN;
+    if (p.updated_at) {
+      var t = Date.parse(p.updated_at);
+      if (!isNaN(t)) hours = (Date.now() - t) / 3600000;
+    }
+    var limit = p.stale_after_hours || 24;
+    var stale = !isNaN(hours) && hours > limit;
+    el.pricesAge.textContent = when ? ('آخر تحديث: ' + when) : '';
+    el.pricesAge.className = 'muted' + (stale ? ' pold' : '');
+    el.pricesNote.textContent = stale
+      ? 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.'
+      : 'أسعار الصاغة في مصر والعملات مقابل الجنيه.';
+  }
+
+  function loadPrices() {
+    if (!window.fetch) { el.pricesNote.textContent = 'الأسعار غير متاحة دلوقتي.'; return; }
+    fetch('prices.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(function (p) { renderPrices(p); })
+      .catch(function () {
+        el.goldRows.innerHTML = '';
+        el.fxRows.innerHTML = '';
+        el.pricesAge.textContent = '';
+        el.pricesNote.textContent = 'الأسعار غير متاحة دلوقتي - هتظهر أول ما النت يرجع.';
+      });
+  }
+
   /* ---------- boot ---------- */
 
   el.date.value = todayISO();
   renderChips();
   renderAll();
+  loadPrices();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
