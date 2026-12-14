@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 <header class="topbar">
@@ -85,6 +85,7 @@
         <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
       </div>
       <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
+      <button id="hardUpdate" class="ghost" type="button">تحديث التطبيق</button>
     </section>
   </section>
 
@@ -137,6 +138,8 @@
   </footer>
 </main>
 
+<button class="update-bar" id="updateBar" type="button" hidden>فيه نسخة جديدة - دوس للتحديث</button>
+
 <nav class="tabbar" role="tablist" aria-label="أقسام التطبيق">
   <button class="tab" type="button" data-view="expenses" role="tab" aria-selected="true">
     <span class="ti">💸</span><span class="tl">المصروفات</span>
@@ -160,6 +163,6 @@
   </div>
 </div>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
