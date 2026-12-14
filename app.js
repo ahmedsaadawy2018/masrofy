@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '7';
+  var VERSION = '8';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -568,12 +568,10 @@
     var stale = !isNaN(hours) && hours > limit;
     setAge(el.goldAge, when, stale);
     setAge(el.fxAge, when, stale);
-    setNote(el.goldNote, stale
-      ? 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.'
-      : 'سعر الجرام في الصاغة المصرية، والأونصة بالسعر العالمي.');
-    setNote(el.fxNote, stale
-      ? 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.'
-      : 'سعر العملة بالجنيه المصري.');
+    var staleText = 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.';
+    var estimatedText = 'أسعار الدهب دي محسوبة من الأونصة والدولار (تقريبية) لأن سعر الصاغة مش متاح.';
+    setNote(el.goldNote, p.estimated ? estimatedText : (stale ? staleText : 'سعر الجرام في الصاغة المصرية، والأونصة بالسعر العالمي.'));
+    setNote(el.fxNote, stale ? staleText : 'سعر العملة بالجنيه المصري.');
   }
 
   function pricesUnavailable() {
