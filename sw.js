@@ -1,4 +1,4 @@
-var CACHE = 'masrofy-v8';
+var CACHE = 'masrofy-v9';
 var ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,10 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+  if (req.url.indexOf('version.json') !== -1) {
+    e.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
   if (req.url.indexOf('prices.json') !== -1) {
     e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
       var copy = res.clone();
