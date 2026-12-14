@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """تحديث أسعار الذهب والعملات في prices.json
 
-بيشتغل من GitHub Actions كل يوم. مفيش مفاتيح ولا أسرار:
-- الأونصة: api.gold-api.com
-- العملات: currency-api (jsDelivr)
-- ذهب الصاغة في مصر: صفحات يومية ثابتة الرابط، ولو فشلت الأرقام بتتحسب من سعر الأونصة والدولار
-  وبتتعلّم estimated=true.
+بيشتغل من GitHub Actions كل ساعة. مفيش مفاتيح ولا أسرار.
+- الدهب: eدهب (edahabapp.com) - سعر البيع للجرام عيار 24/21/18 والجنيه الذهب والأونصة.
+- العملات: QNB مصر - سعر البيع (Sell) للدولار واليورو والريال والدرهم والجنيه الإسترليني.
+- لو مصدر فشل، بنرجع للمصدر القديم وبنكتب في الملف إن الرقم من المصدر الاحتياطي.
+
+قواعد مهمة:
+- مفيش كتابة ولا كوميت لو الأرقام ما اتغيرتش، إلا لو عدّى 3 ساعات (نبضة) عشان
+  التطبيق ما يفتكرش إن الأسعار قديمة وهي شغالة.
+- usd_change.previous_close هو سعر الدولار وقت آخر تغيير يوم، مش آخر ساعة.
 """
 
 import datetime
@@ -22,48 +26,240 @@ except Exception:  # pragma: no cover
 
 AR_DAYS = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء", 3: "الخميس", 4: "الجمعة", 5: "السبت", 6: "الأحد"}
 AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
-UA = {"User-Agent": "Mozilla/5.0 (compatible; masrofy-prices/1.0; +https://github.com/ahmedsaadawy2018/masrofy)"}
-OUNCE_GRAMS = 31.1034768
-EGYPT_PAGES = [
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+
+EDAHAB_URL = "https://edahabapp.com/prices-dashboard"
+QNB_URL = "https://www.qnb.com.eg/sites/qnb/qnbegypt/page/en/enexchangerates.html"
+QNB_ENDPOINTS = [
+    "https://www.qnb.com.eg/QNBAAFXRatesApp/ExchangeRates",
+    "https://rates.bebasata.qnb.com.eg/BeRestApi/services/getCurrencyRate",
+]
+CURRENCY_API = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"
+OLD_GOLD_PAGES = [
     ("dahabchart", "https://dahabchart.com/news/gold-price-today"),
     ("theprice1", "https://theprice1.com/gold-prices-today-in-egypt/"),
 ]
+
+OUNCE_GRAMS = 31.1034768
 FX_KEYS = ["USD", "EUR", "SAR", "AED", "GBP"]
+HEARTBEAT_HOURS = 3
 
 
-def fetch(url, timeout=30):
-    req = urllib.request.Request(url, headers=UA)
+def fetch(url, timeout=30, accept="text/html,application/xhtml+xml"):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA,
+        "Accept": accept,
+        "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
+    })
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", "replace")
 
 
-def norm_digits(text):
-    return text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")).replace("\u066c", "")
+def norm(text):
+    text = text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    text = re.sub(r"<style.*?</style>", " ", text, flags=re.S)
+    text = re.sub(r"<script.*?</script>", " ", text, flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = text.replace("\u066c", "").replace("\u060c", " ")
+    return re.sub(r"\s+", " ", text)
 
 
 def to_num(raw):
     try:
-        return float(raw.replace(",", "").replace("٬", ""))
+        return float(raw.replace(",", "").replace("\u066c", ""))
     except (TypeError, ValueError):
         return None
 
 
-def extract_egypt(html):
-    text = norm_digits(re.sub(r"<[^>]+>", " ", html))
+# ---------------------------------------------------------------- gold: eDahab
+
+def parse_edahab(html):
+    text = norm(html)
     out = {}
-    for kar, lo, hi in ((24, 4000, 12000), (21, 3500, 10500), (18, 3000, 9000)):
-        for m in re.finditer(r"عيار\s*" + str(kar) + r"\s*[^\d]{0,25}(\d[\d,\.]{3,})", text):
-            v = to_num(m.group(1))
-            if v and lo <= v <= hi:
-                out[kar] = v
-                break
-    for m in re.finditer(r"الجنيه الذهب\s*[^\d]{0,40}(\d[\d,\.]{4,})", text):
-        v = to_num(m.group(1))
-        if v and 25000 <= v <= 90000:
-            out["pound"] = v
-            break
+
+    def grab(pattern):
+        m = re.search(pattern, text)
+        return to_num(m.group(1)) if m else None
+
+    out["g24"] = grab(r"عيار 24 بيع ([\d,\.]+)")
+    out["g21"] = grab(r"عيار 21 بيع ([\d,\.]+)")
+    out["g18"] = grab(r"عيار 18 بيع ([\d,\.]+)")
+    out["pound"] = grab(r"الجنيه الذهب \(بدون مصنعية\) ([\d,\.]+)")
+    out["ounce_usd"] = grab(r"الأونصة ([\d,\.]+)")
+    m = re.search(r"آخر تحديث: ?(\d{1,2}/\d{1,2}/\d{4}) ?(\d{1,2}:\d{2} ?[AP]M)", text)
+    out["stamp"] = (m.group(1) + " " + m.group(2)) if m else ""
+
+    if not all(out.get(k) for k in ("g24", "g21", "g18")):
+        return {}
+    if not (3000 <= out["g24"] <= 20000 and 2500 <= out["g21"] <= 18000 and 2000 <= out["g18"] <= 16000):
+        print("edahab: karat values out of range", out)
+        return {}
+    if out["g24"] < out["g21"] < out["g18"]:
+        print("edahab: karats not ordered", out)
+        return {}
+    out.pop("stamp", None)
     return out
 
+
+def fetch_edahab():
+    html = fetch(EDAHAB_URL)
+    return parse_edahab(html)
+
+
+# ------------------------------------------------------------- fx: QNB Egypt
+
+def parse_qnb_payload(body):
+    """QNB بيرجّع JSON فيه currencyCode و fxSellRate، أو جدول HTML."""
+    rates = {}
+    try:
+        data = json.loads(body)
+    except Exception:
+        data = None
+    if isinstance(data, dict):
+        rows = data.get("row") or data.get("rows") or data.get("data") or []
+        if isinstance(rows, dict):
+            rows = [rows]
+        for row in rows:
+            code = (row.get("currencyCode") or row.get("code") or "").upper()
+            sell = row.get("fxSellRate") or row.get("sellRate") or row.get("sell")
+            try:
+                sell = float(sell)
+            except (TypeError, ValueError):
+                continue
+            if code:
+                rates[code] = sell
+        return rates
+    if isinstance(data, list):
+        for row in data:
+            if not isinstance(row, dict):
+                continue
+            code = (row.get("currencyCode") or row.get("code") or "").upper()
+            try:
+                sell = float(row.get("fxSellRate") or row.get("sellRate") or row.get("sell"))
+            except (TypeError, ValueError):
+                continue
+            if code:
+                rates[code] = sell
+        return rates
+    # جدول HTML: Code | Buy | Sell
+    text = norm(body)
+    for code in FX_KEYS:
+        m = re.search(code + r"\s+([\d,\.]+)\s+([\d,\.]+)", text)
+        if m:
+            rates[code] = to_num(m.group(2))
+    return rates
+
+
+def qnb_sane(rates):
+    usd = rates.get("USD")
+    if not usd or not (20 <= usd <= 200):
+        return False
+    eur, sar, aed, gbp = rates.get("EUR"), rates.get("SAR"), rates.get("AED"), rates.get("GBP")
+    if not all([eur, sar, aed, gbp]):
+        return False
+    if not (usd * 1.02 <= eur <= usd * 1.4):
+        return False
+    if not (usd / 4.0 <= sar <= usd / 3.4):
+        return False
+    if not (usd / 5.6 <= aed <= usd / 5.2):
+        return False
+    if not (usd * 1.05 <= gbp <= usd * 1.6):
+        return False
+    return True
+
+
+def fetch_qnb():
+    for url in QNB_ENDPOINTS:
+        try:
+            body = fetch(url, accept="application/json, text/html;q=0.9, */*;q=0.8")
+        except Exception as exc:
+            print("qnb failed", url, exc)
+            continue
+        rates = parse_qnb_payload(body)
+        if qnb_sane(rates):
+            return {k: round(rates[k], 2) for k in FX_KEYS}, url
+        print("qnb unusable", url, sorted(rates.items())[:6])
+    return None, ""
+
+
+# --------------------------------------------------------- fallbacks (old)
+
+def fetch_fx_fallback():
+    data = json.loads(fetch(CURRENCY_API, accept="application/json"))
+    usd = data["usd"]
+    egp = usd["egp"]
+    fx = {"USD": round(egp, 2)}
+    for code in FX_KEYS[1:]:
+        rate = usd.get(code.lower())
+        if rate:
+            fx[code] = round(egp / rate, 2)
+    return fx, CURRENCY_API
+
+
+def fetch_gold_fallback(usd_egp, ounce_usd):
+    """لو eدهب وقع: صفحات ذهب الصاغة القديمة، ولو فشلت نحسب من الأونصة والدولار."""
+    parity = {}
+    if ounce_usd:
+        base = ounce_usd * usd_egp / OUNCE_GRAMS
+        parity = {24: base, 21: base * 0.875, 18: base * 0.75}
+
+    gold = {}
+    used = ""
+    for name, url in OLD_GOLD_PAGES:
+        try:
+            text = norm(fetch(url))
+        except Exception as exc:
+            print("gold page failed", name, exc)
+            continue
+        found = {}
+        for kar, lo, hi in ((24, 4000, 12000), (21, 3500, 10500), (18, 3000, 9000)):
+            for m in re.finditer(r"عيار\s*" + str(kar) + r"\s*[^\d]{0,25}(\d[\d,\.]{3,})", text):
+                v = to_num(m.group(1))
+                if v and lo <= v <= hi:
+                    found[kar] = v
+                    break
+        for m in re.finditer(r"الجنيه الذهب\s*[^\d]{0,40}(\d[\d,\.]{4,})", text):
+            v = to_num(m.group(1))
+            if v and 25000 <= v <= 90000:
+                found["pound"] = v
+                break
+        for kar in (24, 21, 18):
+            v = found.get(kar)
+            if not v or kar in gold:
+                continue
+            if parity.get(kar) and abs(v - parity[kar]) / parity[kar] > 0.15:
+                continue
+            gold[kar] = v
+            used = url
+        if found.get("pound") and "pound" not in gold:
+            if not gold.get(21) or abs(found["pound"] - gold[21] * 8) / (gold[21] * 8) < 0.15:
+                gold["pound"] = found["pound"]
+                used = url
+        if len(gold) >= 4:
+            break
+
+    estimated = False
+    if len(gold) >= 3:
+        gold.setdefault(24, round(gold[21] / 0.875) if gold.get(21) else None)
+        gold.setdefault(18, round(gold[21] * (0.75 / 0.875)) if gold.get(21) else None)
+    if parity and not all(gold.get(k) for k in (24, 21, 18)):
+        for kar in (24, 21, 18):
+            gold.setdefault(kar, round(parity[kar]))
+        estimated = True
+    if "pound" not in gold and gold.get(21):
+        gold["pound"] = round(gold[21] * 8)
+    if not all(gold.get(k) for k in (24, 21, 18, "pound")):
+        return None, ""
+    if not ounce_usd:
+        ounce_usd = round(gold[24] * OUNCE_GRAMS / usd_egp, 2)
+        estimated = True
+    gold["ounce_usd"] = ounce_usd
+    return gold, (used or CURRENCY_API), estimated
+
+
+# ------------------------------------------------------------ price history
 
 def load_previous():
     try:
@@ -74,18 +270,28 @@ def load_previous():
         return {}
 
 
-def usd_change_block(prev, new_usd, today):
-    """يقارن سعر الدولار الجديد بآخر سعر منشور، ويحفظه عشان يبقى هو الأساس بكرة.
+def hours_since(stamp):
+    if not stamp:
+        return 999.0
+    try:
+        then = datetime.datetime.fromisoformat(stamp)
+    except Exception:
+        return 999.0
+    now = datetime.datetime.now(CAIRO)
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=CAIRO)
+    return (now - then).total_seconds() / 3600.0
 
-    - لو الملف القديم اتنشر في يوم تاني: السعر القديم هو previous_close.
-    - لو نفس اليوم (تشغيل تاني): بنسيب المقارنة زي ما هي عشان ما نضيّعش سعر امبارح.
-    """
+
+def usd_change_block(prev, new_usd, today):
+    """previous_close = سعر الدولار وقت آخر تغيير في اليوم، مش آخر ساعة."""
     prev_fx = (prev.get("fx") or {}).get("USD")
     prev_block = prev.get("usd_change") or {}
     prev_date = str(prev.get("updated_at") or "")[:10]
     threshold = prev_block.get("threshold")
     if not isinstance(threshold, (int, float)):
         threshold = 0.5
+
     if isinstance(prev_fx, (int, float)) and prev_date and prev_date != today:
         previous_close, previous_date = round(float(prev_fx), 2), prev_date
     elif isinstance(prev_block.get("previous_close"), (int, float)):
@@ -93,117 +299,106 @@ def usd_change_block(prev, new_usd, today):
         previous_date = prev_block.get("previous_date") or ""
     else:
         previous_close, previous_date = round(float(new_usd), 2), ""
+
     return {
         "previous_close": previous_close,
         "previous_date": previous_date,
         "delta": round(round(float(new_usd), 2) - previous_close, 2),
         "threshold": threshold,
+        "last_hour_value": round(float(prev_fx), 2) if isinstance(prev_fx, (int, float)) else None,
+        "last_hour_at": prev.get("updated_at") or "",
     }
+
+
+def arabic_label(now):
+    hour = now.hour % 12 or 12
+    suffix = "ص" if now.hour < 12 else "م"
+    return "%s %d %s %d · %d:%02d %s" % (
+        AR_DAYS[now.weekday()], now.day, AR_MONTHS[now.month - 1], now.year, hour, now.minute, suffix)
+
+
+def same_prices(prev, gold, fx):
+    pg = prev.get("gold") or {}
+    pf = prev.get("fx") or {}
+    for k in ("g24", "g21", "g18", "pound"):
+        if pg.get(k) != gold.get(k):
+            return False
+    if abs((pf.get("USD") or 0) - fx["USD"]) > 0.004:
+        return False
+    for k in FX_KEYS[1:]:
+        if abs((pf.get(k) or 0) - fx.get(k, 0)) > 0.004:
+            return False
+    return True
 
 
 def main():
     dry = "--dry-run" in sys.argv
     now = datetime.datetime.now(CAIRO)
     prev = load_previous()
-    estimated = False
     sources = []
 
-    ounce_usd = None
+    # ---- gold
+    gold, gold_source, gold_note, estimated = None, "", "", False
     try:
-        data = json.loads(fetch("https://api.gold-api.com/price/XAU"))
-        ounce_usd = round(float(data["price"]), 2)
-        sources.append({"what": "الأونصة عالمي", "from": "gold-api.com", "url": "https://api.gold-api.com/price/XAU"})
+        gold = fetch_edahab()
+        if gold:
+            gold_source, gold_note = "eدهب", "سعر البيع للجرام في السوق المصري"
+            sources.append({"what": "ذهب الصاغة (24/21/18 والجنيه)", "from": "eدهب", "url": EDAHAB_URL, "used": True})
     except Exception as exc:
-        print("ounce failed:", exc)
+        print("edahab failed:", exc)
 
-    fx_usd = {}
-    try:
-        data = json.loads(fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"))
-        fx_usd = data.get("usd") or {}
-        sources.append({"what": "أسعار العملات", "from": "currency-api (jsDelivr)",
-                        "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"})
-    except Exception as exc:
-        print("fx failed:", exc)
-
-    usd_egp = fx_usd.get("egp")
-    if not usd_egp:
-        print("no USD/EGP rate; keeping the previous prices.json")
-        return 1
-
-    # جمع ذهب الصاغة من أكتر من مصدر، وكل رقم بيتأكد إنه قريب من سعر الأونصة والدولار
-    parity = {}
-    if ounce_usd:
-        base = ounce_usd * usd_egp / OUNCE_GRAMS
-        parity = {24: base, 21: base * 0.875, 18: base * 0.75}
-
-    gold = {}
-    for name, url in EGYPT_PAGES:
+    # ---- fx
+    fx, fx_source = None, ""
+    fx, qnb_url = fetch_qnb()
+    if fx:
+        fx_source = "QNB"
+        sources.append({"what": "أسعار العملات", "from": "QNB", "url": QNB_URL, "used": True})
+        fx_note = "سعر البيع من بنك QNB"
+    else:
         try:
-            html = fetch(url)
+            fx, api_url = fetch_fx_fallback()
+            fx_source = "currency-api (احتياطي)"
+            fx_note = "سعر السوق من مصدر احتياطي (QNB مش متاح دلوقتي)"
+            sources.append({"what": "أسعار العملات", "from": "currency-api", "url": api_url, "used": True})
         except Exception as exc:
-            print("page failed", name, exc)
-            continue
-        found = extract_egypt(html)
-        if not found:
-            continue
-        used = False
-        for kar in (24, 21, 18):
-            v = found.get(kar)
-            if not v or kar in gold:
-                continue
-            if parity.get(kar) and abs(v - parity[kar]) / parity[kar] > 0.15:
-                print("reject", name, kar, v, "parity", round(parity[kar]))
-                continue
-            gold[kar] = v
-            used = True
-        if found.get("pound") and "pound" not in gold:
-            if not gold.get(21) or abs(found["pound"] - gold[21] * 8) / (gold[21] * 8) < 0.15:
-                gold["pound"] = found["pound"]
-                used = True
-        if used:
-            sources.append({"what": "ذهب الصاغة في مصر", "from": name, "url": url})
+            print("fx failed completely:", exc)
+            return 1
 
-    # أي رقم ناقص يتحسب من الأرقام اللي معانا أو من الأونصة
-    if 21 in gold:
-        gold.setdefault(24, round(gold[21] / 0.875))
-        gold.setdefault(18, round(gold[21] * (0.75 / 0.875)))
-    if parity:
-        for kar in (24, 21, 18):
-            if kar not in gold:
-                gold[kar] = round(parity[kar])
-                estimated = True
-    if "pound" not in gold and 21 in gold:
-        gold["pound"] = round(gold[21] * 8)
-
-    if not all(k in gold for k in (24, 21, 18, "pound")):
-        print("not enough gold data; keeping the previous prices.json")
-        return 1
-
-    if not ounce_usd:
-        ounce_usd = round(gold[24] * OUNCE_GRAMS / usd_egp, 2)
+    if gold is None:
+        try:
+            gold, old_url, estimated = fetch_gold_fallback(fx["USD"], None)
+        except Exception as exc:
+            print("gold fallback failed:", exc)
+            gold = None
+        if gold:
+            gold_source = "مصدر احتياطي"
+            gold_note = "سعر احتياطي، eدهب مش متاح دلوقتي"
+            sources.append({"what": "ذهب الصاغة", "from": "احتياطي", "url": old_url, "used": True})
+        else:
+            print("no gold data; keeping the previous prices.json")
+            return 1
+    elif not gold.get("ounce_usd"):
+        gold["ounce_usd"] = round(gold["g24"] * OUNCE_GRAMS / fx["USD"], 2)
         estimated = True
 
-    fx = {"USD": round(usd_egp, 2)}
-    for code in FX_KEYS[1:]:
-        rate = fx_usd.get(code.lower())
-        if rate:
-            fx[code] = round(usd_egp / rate, 2)
+    if not dry and same_prices(prev, gold, fx) and hours_since(prev.get("updated_at")) < HEARTBEAT_HOURS:
+        print("no price change and last update is fresh; nothing to commit")
+        return 0
 
-    hour = now.hour % 12 or 12
-    suffix = "ص" if now.hour < 12 else "م"
     payload = {
         "updated_at": now.replace(microsecond=0).isoformat(),
-        "updated_label": "%s %d %s %d · %d:%02d %s" % (
-            AR_DAYS[now.weekday()], now.day, AR_MONTHS[now.month - 1], now.year, hour, now.minute, suffix),
-        "stale_after_hours": 24,
+        "updated_label": arabic_label(now),
+        "stale_after_hours": HEARTBEAT_HOURS,
         "estimated": estimated,
+        "source_gold": {"name": gold_source, "url": EDAHAB_URL if gold_source == "eدهب" else "", "note": gold_note},
+        "source_fx": {"name": fx_source, "url": QNB_URL if fx_source == "QNB" else CURRENCY_API, "note": fx_note},
         "sources": sources,
         "gold": {
-            "g24": gold[24],
-            "g21": gold[21],
-            "g18": gold[18],
+            "g24": gold["g24"],
+            "g21": gold["g21"],
+            "g18": gold["g18"],
             "pound": gold["pound"],
-            "ounce_usd": ounce_usd,
+            "ounce_usd": gold["ounce_usd"],
         },
         "fx": fx,
         "usd_change": usd_change_block(prev, fx["USD"], now.date().isoformat()),
@@ -216,7 +411,8 @@ def main():
     with open("prices.json", "w", encoding="utf-8") as fh:
         fh.write(text)
     uc = payload["usd_change"]
-    print("prices.json updated:", payload["updated_label"], "estimated:", estimated,
+    print("prices.json updated:", payload["updated_label"],
+          "| gold from", gold_source, "| fx from", fx_source,
           "| USD", fx["USD"], "prev", uc["previous_close"], "delta", uc["delta"])
     return 0
 
