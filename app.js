@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '8';
+  var VERSION = '9';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -56,7 +56,9 @@
     goldRows: document.getElementById('goldRows'),
     fxRows: document.getElementById('fxRows'),
     pricesNote: document.getElementById('pricesNote'),
-    appVersion: document.getElementById('appVersion')
+    appVersion: document.getElementById('appVersion'),
+    updateBar: document.getElementById('updateBar'),
+    hardUpdate: document.getElementById('hardUpdate')
   };
 
   var state = load();
@@ -116,6 +118,49 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+
+  function hardUpdate() {
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      location.replace(location.pathname + '?updated=' + Date.now());
+    }
+    var jobs = [];
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) { return r.unregister(); }));
+        }));
+      }
+    } catch (e) {}
+    try {
+      if (window.caches && window.caches.keys) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) {}
+    if (jobs.length && window.Promise) {
+      Promise.all(jobs).then(go).catch(go);
+      setTimeout(go, 1200);
+    } else {
+      go();
+    }
+  }
+
+  function checkBuild() {
+    if (!window.fetch) return;
+    fetch('version.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (v && v.version && String(v.version) !== VERSION && el.updateBar) {
+          el.updateBar.hidden = false;
+        }
+      })
+      .catch(function () {});
   }
 
   function autoGrow() {
@@ -627,6 +672,13 @@
 
   el.note.addEventListener('input', autoGrow);
   autoGrow();
+  if (el.updateBar) el.updateBar.addEventListener('click', hardUpdate);
+  if (el.hardUpdate) el.hardUpdate.addEventListener('click', hardUpdate);
+  if (location.search.indexOf('reset=') !== -1) hardUpdate();
+  checkBuild();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkBuild();
+  });
   if (el.appVersion) el.appVersion.textContent = 'الإصدار ' + VERSION;
 
   if ('serviceWorker' in navigator) {
