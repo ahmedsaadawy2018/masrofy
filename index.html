@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -38,15 +38,14 @@
       <div class="chips" id="catChips" role="group" aria-label="التصنيف"></div>
     </div>
 
-    <div class="two">
-      <div class="field">
-        <label class="field-lbl" for="note">ملاحظة</label>
-        <input id="note" type="text" placeholder="اختياري" autocomplete="off" enterkeyhint="done">
-      </div>
-      <div class="field">
-        <label class="field-lbl" for="date">التاريخ</label>
-        <input id="date" type="date">
-      </div>
+    <div class="field">
+      <label class="field-lbl" for="note">ملاحظة</label>
+      <textarea id="note" rows="2" placeholder="اختياري - تفاصيل المصروف" enterkeyhint="done"></textarea>
+    </div>
+
+    <div class="field">
+      <label class="field-lbl" for="date">التاريخ</label>
+      <input id="date" type="date">
     </div>
 
     <div class="field">
@@ -114,10 +113,10 @@
   </div>
 
   <footer class="foot">
-    <p>مصروفي - بياناتك على جهازك، مفيش حساب ومفيش سيرفر.</p>
+    <p>مصروفي - بياناتك على جهازك، مفيش حساب ومفيش سيرفر. <span id="appVersion"></span></p>
   </footer>
 </main>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
