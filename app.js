@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '14';
+  var VERSION = '15';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -29,6 +29,14 @@
     toast: document.getElementById('toast'),
     monthTotal: document.getElementById('monthTotal'),
     monthLabel: document.getElementById('monthLabel'),
+    prevMonth: document.getElementById('prevMonth'),
+    nextMonth: document.getElementById('nextMonth'),
+    prevMonth2: document.getElementById('prevMonth2'),
+    nextMonth2: document.getElementById('nextMonth2'),
+    sumMonthLabel2: document.getElementById('sumMonthLabel2'),
+    monthsCard: document.getElementById('monthsCard'),
+    monthsList: document.getElementById('monthsList'),
+    dateHint: document.getElementById('dateHint'),
     msTotal: document.getElementById('msTotal'),
     msCount: document.getElementById('msCount'),
     sumMonthLabel: document.getElementById('sumMonthLabel'),
@@ -66,6 +74,7 @@
   };
 
   var state = load();
+  var viewMonth = todayISO().slice(0, 7);
   var editingId = null;
   var selectedCat = CATS[0].id;
   var selectedPay = PAYS[0];
@@ -116,6 +125,22 @@
   function monthName(key) {
     var p = key.split('-');
     return MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
+  }
+
+  function monthOf(e) { return e.date.slice(0, 7); }
+
+  function thisMonth() { return todayISO().slice(0, 7); }
+
+  function shiftMonth(key, delta) {
+    var p = key.split('-');
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1 + delta, 1);
+    var m = d.getMonth() + 1;
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m;
+  }
+
+  function setMonth(key) {
+    viewMonth = key;
+    renderAll();
   }
 
   function esc(s) {
@@ -248,7 +273,7 @@
   }
 
   function renderTotals() {
-    var mk = todayISO().slice(0, 7);
+    var mk = viewMonth;
     var total = 0, count = 0, byCat = {};
     for (var i = 0; i < state.expenses.length; i++) {
       var e = state.expenses[i];
@@ -259,6 +284,7 @@
     el.monthTotal.textContent = fmt(total);
     el.monthLabel.textContent = monthName(mk);
     if (el.sumMonthLabel) el.sumMonthLabel.textContent = monthName(mk);
+    if (el.sumMonthLabel2) el.sumMonthLabel2.textContent = monthName(mk);
     if (el.msTotal) el.msTotal.textContent = fmt(total);
     if (el.msCount) el.msCount.textContent = String(count);
     el.statTotal.textContent = fmt(total) + ' ج.م';
@@ -275,7 +301,7 @@
       .sort(function (a, b) { return b.v - a.v; });
 
     if (!rows.length) {
-      el.breakdown.innerHTML = '<p class="empty">مفيش مصروفات الشهر ده لسه.</p>';
+      el.breakdown.innerHTML = '<p class="empty">مفيش مصروفات في ' + esc(monthName(viewMonth)) + '.</p>';
       return;
     }
     el.breakdown.innerHTML = rows.map(function (r) {
@@ -287,9 +313,12 @@
   }
 
   function renderList() {
-    var items = sorted();
+    var items = sorted().filter(function (e) { return monthOf(e) === viewMonth; });
     el.listCount.textContent = items.length ? items.length + ' مصروف' : '';
     el.empty.hidden = items.length > 0;
+    el.empty.textContent = viewMonth === thisMonth()
+      ? 'لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.'
+      : 'مفيش مصروفات في ' + monthName(viewMonth) + '. جرّب شهر تاني من فوق.';
     el.list.innerHTML = items.map(function (e) {
       var c = catById(e.cat);
       var sub = [labelDate(e.date), e.pay, e.note].filter(Boolean).join(' · ');
@@ -302,7 +331,37 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); }
+  function renderMonths() {
+    if (!el.monthsList || !el.monthsCard) return;
+    var map = {};
+    for (var i = 0; i < state.expenses.length; i++) {
+      var k = monthOf(state.expenses[i]);
+      map[k] = (map[k] || 0) + state.expenses[i].amount;
+    }
+    var keys = Object.keys(map).sort().reverse();
+    if (!keys.length) {
+      el.monthsCard.hidden = true;
+      el.monthsList.innerHTML = '';
+      return;
+    }
+    el.monthsCard.hidden = false;
+    el.monthsList.innerHTML = keys.map(function (k) {
+      return '<button type="button" class="mrow' + (k === viewMonth ? ' cur' : '') + '" data-month="' + k + '">' +
+        '<span>' + esc(monthName(k)) + '</span><b>' + fmt(map[k]) + ' ج.م</b></button>';
+    }).join('');
+  }
+
+  function renderDateHint() {
+    if (!el.dateHint) return;
+    var onOther = viewMonth !== thisMonth();
+    el.dateHint.hidden = !onOther;
+    if (onOther) {
+      el.dateHint.textContent = 'أنت بتتفرج على ' + monthName(viewMonth) +
+        '. التاريخ فوق هو اللي المصروف هيتسجل بيه، غيّره لو عايزه في الشهر ده.';
+    }
+  }
+
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); }
 
   /* ---------- form ---------- */
 
@@ -357,6 +416,8 @@
       }
       persist();
       resetForm(false);
+      var moved = monthOf(state.expenses.filter(function (x) { return x.id === editingId; })[0] || { date: date });
+      viewMonth = moved;
       renderAll();
       toast('تم تعديل المصروف ✓');
       return;
@@ -372,9 +433,13 @@
       created: Date.now()
     });
     persist();
+    var savedMonth = date.slice(0, 7);
     resetForm(true);
+    viewMonth = savedMonth;
     renderAll();
-    toast('تم تسجيل ' + fmt(amount) + ' ج.م ✓');
+    toast(savedMonth === thisMonth()
+      ? ('تم تسجيل ' + fmt(amount) + ' ج.م ✓')
+      : ('تم تسجيل ' + fmt(amount) + ' ج.م في ' + monthName(savedMonth) + ' ✓'));
   }
 
   var pendingDelete = null;
@@ -547,6 +612,19 @@
     var item = ev.target.closest('[data-id]');
     if (item) setEdit(item.getAttribute('data-id'));
   });
+
+  [el.prevMonth, el.prevMonth2].forEach(function (b) {
+    if (b) b.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
+  });
+  [el.nextMonth, el.nextMonth2].forEach(function (b) {
+    if (b) b.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
+  });
+  if (el.monthsList) {
+    el.monthsList.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-month]') : null;
+      if (b) setMonth(b.getAttribute('data-month'));
+    });
+  }
 
   el.confirmYes.addEventListener('click', doDelete);
   el.confirmNo.addEventListener('click', closeSheet);
