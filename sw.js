@@ -1,4 +1,4 @@
-var CACHE = 'masrofy-v2';
+var CACHE = 'masrofy-v3';
 var ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,8 @@ var ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './icon-maskable-512.png'
+  './icon-maskable-512.png',
+  './prices.json'
 ];
 
 self.addEventListener('install', function (e) {
@@ -27,6 +28,14 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+  if (req.url.indexOf('prices.json') !== -1) {
+    e.respondWith(fetch(req).then(function (res) {
+      var copy = res.clone();
+      caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      return res;
+    }).catch(function () { return caches.match(req); }));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(function () { return caches.match('./index.html'); }));
     return;
