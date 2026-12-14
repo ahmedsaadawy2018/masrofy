@@ -1,15 +1,22 @@
-var CACHE = 'masrofy-v14';
+var VERSION = '14';
+var CACHE = 'masrofy-v' + VERSION;
 var ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=' + VERSION,
+  './app.js?v=' + VERSION,
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './icon-maskable-512.png',
-  './prices.json'
+  './icon-maskable-512.png'
 ];
+
+// الملفات دي بتتجاب من الشبكة الأول، والكاش بس لو مفيش نت.
+// كده مش ممكن نسخة قديمة تفضل شغالة على الموبايل.
+function isCore(url) {
+  return /(app\.js|styles\.css|index\.html)$/.test(url.split('?')[0]) ||
+    /\/masrofy\/?$/.test(url.split('?')[0]);
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -34,22 +41,32 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
+
   if (req.url.indexOf('version.json') !== -1) {
     e.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }
+
   if (req.url.indexOf('prices.json') !== -1) {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(req, copy); });
-      return res;
-    }).catch(function () { return caches.match(req); }));
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(function () { return caches.match(req); }));
     return;
   }
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req, { cache: 'no-store' }).catch(function () { return caches.match('./index.html'); }));
+
+  if (req.mode === 'navigate' || isCore(req.url)) {
+    e.respondWith(
+      fetch(req, { cache: 'no-store' }).then(function (res) {
+        if (res && res.status === 200 && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
+      })
+    );
     return;
   }
+
   e.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
