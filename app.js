@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '12';
+  var VERSION = '13';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -630,7 +630,7 @@
     var usd = fxDelta(p);
     el.fxRows.innerHTML = Object.keys(FX_NAMES).filter(function (k) { return fx[k]; }).map(function (k) {
       if (k !== 'USD' || !usd) return priceRow(FX_NAMES[k], fmt(fx[k]), 'ج.م');
-      var cls = 'prow has-delta' + (usd.alert ? ' palert' : '');
+      var cls = 'prow has-delta' + (usd.alert ? ' palert ' + usd.tone : '');
       return '<div class="' + cls + '">' +
         '<span class="pl">' + esc(FX_NAMES[k]) +
           '<span class="psub"><span class="pdelta ' + usd.tone + '">' + esc(usd.arrow + ' ' + usd.num) + '</span>' +
