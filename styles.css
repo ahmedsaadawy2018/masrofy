@@ -208,24 +208,29 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 /* ---------- dollar change (v12) ---------- */
 .psub{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:12.5px;font-weight:700;flex-wrap:wrap}
 .pdelta{direction:ltr;font-variant-numeric:tabular-nums;letter-spacing:.2px}
-.pdelta.up{color:#c0392b}
-.pdelta.down{color:#0f7a4a}
+.pdelta.up{color:#0f7a4a}
+.pdelta.down{color:#c0392b}
 .pdelta.flat{color:var(--muted);font-weight:600}
 .pwhen{color:var(--muted);font-size:11.5px;font-weight:600}
 .prow.has-delta .pl{display:flex;flex-direction:column;align-items:flex-start}
-.prow.palert{background:#fdecea;border:1px solid #f5c6c0;border-radius:14px;margin:6px -6px;padding:12px 6px}
-.prow.palert .pdelta.up{color:#a3271b}
+.prow.palert{border-radius:14px;margin:6px -6px;padding:12px 6px;border:1px solid}
+.prow.palert.up{background:#e8f6ee;border-color:#bfe3cd}
+.prow.palert.down{background:#fdecea;border-color:#f5c6c0}
+.prow.palert.up .pdelta.up{color:#116b41}
+.prow.palert.down .pdelta.down{color:#a3271b}
 .fx-alert{display:block;padding:14px 16px;border-radius:16px;font-size:14.5px;font-weight:800;line-height:1.45;border:1px solid}
 .fx-alert[hidden]{display:none}
-.fx-alert.up{background:#fdecea;border-color:#f3c3bd;color:#a3271b}
-.fx-alert.down{background:#e8f6ee;border-color:#bfe3cd;color:#116b41}
+.fx-alert.up{background:#e8f6ee;border-color:#bfe3cd;color:#116b41}
+.fx-alert.down{background:#fdecea;border-color:#f3c3bd;color:#a3271b}
 @media (prefers-color-scheme:dark){
-  .pdelta.up{color:#ff9a8c}
-  .pdelta.down{color:#6ee7a8}
-  .prow.palert{background:#3a211d;border-color:#5a302a}
-  .prow.palert .pdelta.up{color:#ffb3a7}
-  .fx-alert.up{background:#3a211d;border-color:#5a302a;color:#ffb3a7}
-  .fx-alert.down{background:#16302a;border-color:#265045;color:#8fe0c4}
+  .pdelta.up{color:#6ee7a8}
+  .pdelta.down{color:#ff9a8c}
+  .prow.palert.up{background:#16302a;border-color:#265045}
+  .prow.palert.down{background:#3a211d;border-color:#5a302a}
+  .prow.palert.up .pdelta.up{color:#8fe0c4}
+  .prow.palert.down .pdelta.down{color:#ffb3a7}
+  .fx-alert.up{background:#16302a;border-color:#265045;color:#8fe0c4}
+  .fx-alert.down{background:#3a211d;border-color:#5a302a;color:#ffb3a7}
 }
 
 .dbg{font-size:10.5px;color:#a8b6b3;letter-spacing:.2px;direction:ltr;display:inline-block}
