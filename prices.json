@@ -1,0 +1,36 @@
+{
+  "updated_at": "2026-12-14T16:00:00+02:00",
+  "updated_label": "الاثنين 14 ديسمبر 2026 · 4:00 م",
+  "stale_after_hours": 24,
+  "sources": [
+    {
+      "what": "ذهب الصاغة (عيار 24/21/18 والجنيه)",
+      "from": "اليوم السابع",
+      "url": "https://www.youm7.com/story/2026/12/14/7655140"
+    },
+    {
+      "what": "الأونصة عالمي",
+      "from": "gold-api.com",
+      "url": "https://api.gold-api.com/price/XAU"
+    },
+    {
+      "what": "أسعار العملات",
+      "from": "currency-api (jsDelivr)",
+      "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"
+    }
+  ],
+  "gold": {
+    "g24": 6720,
+    "g21": 5880,
+    "g18": 5040,
+    "pound": 47040,
+    "ounce_usd": 3706
+  },
+  "fx": {
+    "USD": 54.02,
+    "EUR": 58.26,
+    "SAR": 14.4,
+    "AED": 14.71,
+    "GBP": 69.87
+  }
+}
