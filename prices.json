@@ -1,13 +1,9 @@
 {
-  "updated_at": "2026-12-14T16:00:00+02:00",
-  "updated_label": "الاثنين 14 ديسمبر 2026 · 4:00 م",
+  "updated_at": "2026-12-14T16:19:41+02:00",
+  "updated_label": "الاثنين 14 ديسمبر 2026 · 4:19 م",
   "stale_after_hours": 24,
+  "estimated": false,
   "sources": [
-    {
-      "what": "ذهب الصاغة (عيار 24/21/18 والجنيه)",
-      "from": "اليوم السابع",
-      "url": "https://www.youm7.com/story/2026/12/14/7655140"
-    },
     {
       "what": "الأونصة عالمي",
       "from": "gold-api.com",
@@ -17,14 +13,24 @@
       "what": "أسعار العملات",
       "from": "currency-api (jsDelivr)",
       "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"
+    },
+    {
+      "what": "ذهب الصاغة في مصر",
+      "from": "dahabchart",
+      "url": "https://dahabchart.com/news/gold-price-today"
+    },
+    {
+      "what": "ذهب الصاغة في مصر",
+      "from": "theprice1",
+      "url": "https://theprice1.com/gold-prices-today-in-egypt/"
     }
   ],
   "gold": {
-    "g24": 6720,
-    "g21": 5880,
-    "g18": 5040,
-    "pound": 47040,
-    "ounce_usd": 3706
+    "g24": 6726.0,
+    "g21": 5885.0,
+    "g18": 5019.0,
+    "pound": 47083.0,
+    "ounce_usd": 3705.35
   },
   "fx": {
     "USD": 54.02,
