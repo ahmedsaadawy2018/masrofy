@@ -115,15 +115,33 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);out
 }
 @media (prefers-color-scheme:dark){
   :root{
-    --bg:#0d1413;--card:#151f1e;--ink:#eaf1f0;--muted:#94a5a2;--line:#243330;
-    --brand:#2aa79b;--brand-dark:#7fd8cd;--brand-soft:#17302c;
-    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 20px rgba(0,0,0,.25);
+    --bg:#0c1413;--card:#151f1e;--ink:#eaf1f0;--muted:#94a5a2;--line:#25332f;
+    --brand:#2aa79b;--brand-dark:#8fe0d4;--brand-soft:#17302c;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.28);
   }
-  .topbar{background:linear-gradient(180deg,#0f766e,#0a4f49)}
+  html{background:var(--bg)}
+  .topbar{background:linear-gradient(180deg,#12756d,#0a4f49)}
   .stat{background:#1a2624}
-  .chip{background:#1a2624}
-  .btnrow button,.ghost,input[type=text],input[type=date]{background:#1a2624}
+  .chip{background:#1a2624;border-color:var(--line);color:var(--ink)}
+  .chip[aria-selected="true"],.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#04110f}
+  .btnrow button,.ghost{background:#1a2624;color:var(--ink)}
+  input[type=text],input[type=date],textarea{background:#131d1c;border-color:var(--line);color:var(--ink)}
+  input::placeholder,textarea::placeholder{color:#6c807c}
+  .amount-row{border-bottom-color:#1f3a35}
   .bar{background:#22302e}
+  .sheet-card{background:var(--card);border-color:var(--line)}
+  .month-strip{background:#17302c;border-color:#22453f}
+  .ms-lbl,.ms-val{color:#8fe0d4}
+  .item .del{color:#5d716d}
+  .foot{color:#5d716d}
+  .empty,.hint,.muted{color:var(--muted)}
+  .pold,.pold .pv{color:#e0a252}
+  .tabbar{background:rgba(15,24,23,.97);border-top-color:var(--line)}
+  .tab[aria-selected="true"]{background:var(--brand-soft);color:#8fe0d4}
+  .ghost-primary{background:#17302c;border-color:#22453f;color:#8fe0d4}
+  .update-bar{background:#c2690f}
+  .primary{color:#04110f}
+  .primary.danger{color:#fff}
 }
 
 .sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;
