@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '10';
+  var VERSION = '11';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -57,6 +57,7 @@
     fxRows: document.getElementById('fxRows'),
     pricesNote: document.getElementById('pricesNote'),
     appVersion: document.getElementById('appVersion'),
+    dbgView: document.getElementById('dbgView'),
     updateBar: document.getElementById('updateBar'),
     hardUpdate: document.getElementById('hardUpdate')
   };
@@ -680,6 +681,14 @@
     if (document.visibilityState === 'visible') checkBuild();
   });
   if (el.appVersion) el.appVersion.textContent = 'الإصدار ' + VERSION;
+  function showViewport() {
+    if (!el.dbgView) return;
+    var dpr = window.devicePixelRatio || 1;
+    el.dbgView.textContent = 'عرض ' + Math.round(window.innerWidth) + ' · ' + dpr.toFixed(2) + 'x';
+  }
+  showViewport();
+  window.addEventListener('resize', showViewport);
+  window.addEventListener('orientationchange', showViewport);
 
   if ('serviceWorker' in navigator) {
     var reloaded = false;
