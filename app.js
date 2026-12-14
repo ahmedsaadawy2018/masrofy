@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '13';
+  var VERSION = '14';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -56,6 +56,8 @@
     goldRows: document.getElementById('goldRows'),
     fxRows: document.getElementById('fxRows'),
     fxAlert: document.getElementById('fxAlert'),
+    goldSrc: document.getElementById('goldSrc'),
+    fxSrc: document.getElementById('fxSrc'),
     pricesNote: document.getElementById('pricesNote'),
     appVersion: document.getElementById('appVersion'),
     dbgView: document.getElementById('dbgView'),
@@ -579,10 +581,38 @@
       '<span class="pv">' + esc(value) + (unit ? '<span class="pu">' + esc(unit) + '</span>' : '') + '</span></div>';
   }
 
-  function setAge(node, when, stale) {
+  function arTime(d) {
+    var h = d.getHours() % 12 || 12;
+    var m = d.getMinutes();
+    return h + ':' + (m < 10 ? '0' + m : m) + ' ' + (d.getHours() < 12 ? 'ص' : 'م');
+  }
+
+  function freshLabel(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var day = new Date(d.getTime());
+    day.setHours(0, 0, 0, 0);
+    var diff = Math.round((today - day) / 86400000);
+    if (diff === 0) return 'النهاردة ' + arTime(d);
+    if (diff === 1) return 'امبارح ' + arTime(d);
+    return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + arTime(d);
+  }
+
+  function setAge(node, iso, stale) {
     if (!node) return;
+    var when = freshLabel(iso);
     node.textContent = when ? ('آخر تحديث: ' + when) : '';
     node.className = 'muted' + (stale ? ' pold' : '');
+  }
+
+  function setSource(node, src, fallback) {
+    if (!node) return;
+    if (!src || !src.name) { node.textContent = ''; return; }
+    node.textContent = 'المصدر: ' + src.name + (src.note ? ' · ' + src.note : '');
+    node.className = 'src' + (fallback ? ' srcwarn' : '');
   }
 
   function setNote(node, text) {
@@ -652,19 +682,20 @@
       }
     }
 
-    var when = p.updated_label || '';
     var hours = NaN;
     if (p.updated_at) {
       var t = Date.parse(p.updated_at);
       if (!isNaN(t)) hours = (Date.now() - t) / 3600000;
     }
-    var limit = p.stale_after_hours || 24;
+    var limit = p.stale_after_hours || 3;
     var stale = !isNaN(hours) && hours > limit;
-    setAge(el.goldAge, when, stale);
-    setAge(el.fxAge, when, stale);
-    var staleText = 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.';
+    setAge(el.goldAge, p.updated_at, stale);
+    setAge(el.fxAge, p.updated_at, stale);
+    setSource(el.goldSrc, p.source_gold, p.source_gold && /احتياطي/.test(p.source_gold.name || ''));
+    setSource(el.fxSrc, p.source_fx, p.source_fx && /احتياطي/.test(p.source_fx.name || ''));
+    var staleText = 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعات) - خدها كمؤشر بس.';
     var estimatedText = 'أسعار الدهب دي محسوبة من الأونصة والدولار (تقريبية) لأن سعر الصاغة مش متاح.';
-    setNote(el.goldNote, p.estimated ? estimatedText : (stale ? staleText : 'سعر الجرام في الصاغة المصرية، والأونصة بالسعر العالمي.'));
+    setNote(el.goldNote, p.estimated ? estimatedText : (stale ? staleText : 'سعر الجرام في السوق المصري، والأونصة بالسعر العالمي.'));
     var thr = usd ? usd.threshold : 0.5;
     setNote(el.fxNote, stale ? staleText
       : 'سعر العملة بالجنيه المصري. التنبيه بيظهر لما الدولار يتحرك ' + thr + ' جنيه أو أكتر عن آخر سعر.');
@@ -676,6 +707,8 @@
     if (el.fxAlert) { el.fxAlert.hidden = true; el.fxAlert.textContent = ''; }
     setAge(el.goldAge, '', false);
     setAge(el.fxAge, '', false);
+    setSource(el.goldSrc, null, false);
+    setSource(el.fxSrc, null, false);
     var msg = 'الأسعار غير متاحة دلوقتي - هتظهر أول ما النت يرجع.';
     setNote(el.goldNote, msg);
     setNote(el.fxNote, msg);
