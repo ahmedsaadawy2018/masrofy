@@ -35,6 +35,10 @@
     list: document.getElementById('list'),
     listCount: document.getElementById('listCount'),
     empty: document.getElementById('emptyState'),
+    sheet: document.getElementById('confirmSheet'),
+    confirmText: document.getElementById('confirmText'),
+    confirmYes: document.getElementById('confirmYes'),
+    confirmNo: document.getElementById('confirmNo'),
     exportJson: document.getElementById('exportJson'),
     exportCsv: document.getElementById('exportCsv'),
     importBtn: document.getElementById('importBtn'),
@@ -300,11 +304,26 @@
     toast('تم تسجيل ' + fmt(amount) + ' ج.م ✓');
   }
 
+  var pendingDelete = null;
+
   function onDelete(id) {
     var e = null;
     for (var i = 0; i < state.expenses.length; i++) if (state.expenses[i].id === id) e = state.expenses[i];
     if (!e) return;
-    if (!window.confirm('تحذف ' + catById(e.cat).name + ' بمبلغ ' + fmt(e.amount) + ' ج.م؟')) return;
+    pendingDelete = id;
+    el.confirmText.textContent = 'تحذف ' + catById(e.cat).name + ' بمبلغ ' + fmt(e.amount) + ' ج.م؟';
+    el.sheet.hidden = false;
+  }
+
+  function closeSheet() {
+    el.sheet.hidden = true;
+    pendingDelete = null;
+  }
+
+  function doDelete() {
+    if (!pendingDelete) return;
+    var id = pendingDelete;
+    closeSheet();
     state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
     persist();
     if (editingId === id) resetForm(false);
@@ -455,6 +474,10 @@
     var item = ev.target.closest('[data-id]');
     if (item) setEdit(item.getAttribute('data-id'));
   });
+
+  el.confirmYes.addEventListener('click', doDelete);
+  el.confirmNo.addEventListener('click', closeSheet);
+  el.sheet.addEventListener('click', function (ev) { if (ev.target === el.sheet) closeSheet(); });
 
   el.exportJson.addEventListener('click', exportJSON);
   el.exportCsv.addEventListener('click', exportCSV);
