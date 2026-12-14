@@ -485,7 +485,7 @@
     if (thenVal <= 0) return 'مفيش بيانات في ' + thenName + '، فمش هقدر أقارن.';
     var pct = Math.round(Math.abs(d) / thenVal * 100);
     if (Math.abs(d) < 0.5) return 'زي ' + thenName + ' تقريباً.';
-    return (d > 0 ? 'زاد ' : 'قل ') + fmt(Math.abs(d)) + ' ج.م (' + pct + '%) عن ' + thenName + '.';
+    return (d > 0 ? 'زاد ' : 'قل ') + fmt(Math.abs(d)) + ' ج.م (' + pct + '%).';
   }
 
   function renderReport() {
