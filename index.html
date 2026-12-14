@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <header class="topbar">
@@ -49,6 +49,7 @@
       <div class="field">
         <label class="field-lbl" for="date">التاريخ</label>
         <input id="date" type="date">
+        <p class="hint" id="dateHint" hidden style="margin:8px 0 0"></p>
       </div>
 
       <div class="field">
@@ -61,9 +62,13 @@
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </section>
 
-    <div class="month-strip">
-      <span id="monthLabel" class="ms-lbl"></span>
-      <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="monthLabel" class="ms-lbl"></span>
+        <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
     <section class="card">
@@ -74,6 +79,14 @@
       <p class="hint" style="margin:-4px 0 8px">دوس على أي مصروف عشان تعدّله.</p>
       <ul id="list" class="list"></ul>
       <p class="empty" id="emptyState">لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.</p>
+    </section>
+
+    <section class="card" id="monthsCard">
+      <div class="card-head">
+        <h2>الشهور</h2>
+        <span class="muted">دوس على شهر تروحله</span>
+      </div>
+      <div id="monthsList" class="mlist"></div>
     </section>
 
     <section class="card">
@@ -119,6 +132,14 @@
 
   <!-- الملخص -->
   <section class="view" id="view-summary" role="tabpanel" aria-label="الملخص" hidden>
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth2" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="sumMonthLabel2" class="ms-lbl"></span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth2" aria-label="الشهر اللي جاي">&#8250;</button>
+    </div>
+
     <section class="card">
       <div class="card-head">
         <h2>ملخص الشهر</h2>
@@ -167,6 +188,6 @@
   </div>
 </div>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
