@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '15';
+  var VERSION = '16';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -17,6 +17,7 @@
     { id: 'other',   name: 'أخرى', em: '📦' }
   ];
   var PAYS = ['كاش', 'فيزا', 'محفظة'];
+  var UNITS = ['كيلو', 'قطعة', 'لتر', 'علبة', 'كرتونة'];
 
   var el = {
     amount: document.getElementById('amount'),
@@ -37,6 +38,18 @@
     monthsCard: document.getElementById('monthsCard'),
     monthsList: document.getElementById('monthsList'),
     dateHint: document.getElementById('dateHint'),
+    prodName: document.getElementById('prodName'),
+    prodQty: document.getElementById('prodQty'),
+    prodUnit: document.getElementById('prodUnit'),
+    prodList: document.getElementById('prodList'),
+    prevMonth3: document.getElementById('prevMonth3'),
+    nextMonth3: document.getElementById('nextMonth3'),
+    prodMonthLabel: document.getElementById('prodMonthLabel'),
+    prodSpend: document.getElementById('prodSpend'),
+    prodCount: document.getElementById('prodCount'),
+    prodTop: document.getElementById('prodTop'),
+    prodBox: document.getElementById('prodBox'),
+    prodEmpty: document.getElementById('prodEmpty'),
     msTotal: document.getElementById('msTotal'),
     msCount: document.getElementById('msCount'),
     sumMonthLabel: document.getElementById('sumMonthLabel'),
@@ -129,6 +142,11 @@
 
   function monthOf(e) { return e.date.slice(0, 7); }
 
+  function fmtQty(n) {
+    var v = Math.round(n * 100) / 100;
+    return String(v).replace(/\.0+$/, '');
+  }
+
   function thisMonth() { return todayISO().slice(0, 7); }
 
   function shiftMonth(key, delta) {
@@ -214,6 +232,10 @@
     if (!isFinite(amount) || amount <= 0) return null;
     var cat = raw.cat && catById(raw.cat).id === raw.cat ? raw.cat : 'other';
     var date = isISO(raw.date) ? raw.date : todayISO();
+    var product = typeof raw.product === 'string' ? raw.product.trim().slice(0, 40) : '';
+    var qty = parseFloat(raw.qty);
+    if (!isFinite(qty) || qty <= 0) qty = null;
+    var unit = UNITS.indexOf(raw.unit) >= 0 ? raw.unit : 'كيلو';
     return {
       id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
       amount: amount,
@@ -221,6 +243,9 @@
       note: typeof raw.note === 'string' ? raw.note.slice(0, 200) : '',
       date: date,
       pay: PAYS.indexOf(raw.pay) >= 0 ? raw.pay : PAYS[0],
+      product: product,
+      qty: product ? qty : null,
+      unit: product ? unit : '',
       created: typeof raw.created === 'number' ? raw.created : Date.now()
     };
   }
@@ -361,7 +386,87 @@
     }
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); }
+  function renderProducts() {
+    if (!el.prodBox) return;
+    var byName = {}, order = [];
+    for (var i = 0; i < state.expenses.length; i++) {
+      var e = state.expenses[i];
+      if (monthOf(e) !== viewMonth || !e.product) continue;
+      var key = e.product;
+      if (!byName[key]) {
+        byName[key] = { name: key, spend: 0, count: 0, units: {}, unitOrder: [] };
+        order.push(key);
+      }
+      var p = byName[key];
+      p.spend += e.amount;
+      p.count++;
+      if (e.qty) {
+        var u = e.unit || 'كيلو';
+        if (!p.units[u]) { p.units[u] = { qty: 0, spend: 0 }; p.unitOrder.push(u); }
+        p.units[u].qty += e.qty;
+        p.units[u].spend += e.amount;
+      }
+    }
+
+    var list = order.map(function (k) { return byName[k]; })
+      .sort(function (x, y) { return y.spend - x.spend; });
+
+    var totalSpend = 0;
+    list.forEach(function (p) { totalSpend += p.spend; });
+    if (el.prodMonthLabel) el.prodMonthLabel.textContent = monthName(viewMonth);
+    if (el.prodSpend) el.prodSpend.textContent = fmt(totalSpend);
+    if (el.prodCount) el.prodCount.textContent = String(list.length);
+
+    if (!list.length) {
+      el.prodBox.innerHTML = '';
+      if (el.prodTop) el.prodTop.textContent = 'لسه مفيش منتجات في ' + monthName(viewMonth) + '.';
+      if (el.prodEmpty) {
+        el.prodEmpty.hidden = false;
+        el.prodEmpty.textContent = 'مفيش منتجات مسجلة في ' + monthName(viewMonth) + '. سجّل مصروف واكتب اسم المنتج والكمية.';
+      }
+      return;
+    }
+    if (el.prodEmpty) el.prodEmpty.hidden = true;
+
+    var top = list.slice().sort(function (x, y) {
+      if (y.count !== x.count) return y.count - x.count;
+      return y.spend - x.spend;
+    })[0];
+    if (el.prodTop) {
+      var topUnits = top.unitOrder.map(function (u) {
+        return fmtQty(top.units[u].qty) + ' ' + u;
+      }).join(' + ');
+      el.prodTop.textContent = top.name + ' · ' + top.count + ' مرة' + (topUnits ? ' · ' + topUnits : '') +
+        ' · ' + fmt(top.spend) + ' ج.م';
+    }
+
+    el.prodBox.innerHTML = list.map(function (p) {
+      var chips = p.unitOrder.map(function (u) {
+        return '<span class="pu-chip">' + esc(fmtQty(p.units[u].qty) + ' ' + u) + ' · ' + esc(fmt(p.units[u].spend)) + ' ج.م</span>';
+      }).join('');
+      return '<div class="prow has-delta">' +
+        '<span class="pl">' + esc(p.name) +
+          '<span class="psub"><span class="pwhen">' + esc(p.count + ' مرة') + '</span></span>' +
+        '</span>' +
+        '<span class="pv">' + esc(fmt(p.spend)) + '<span class="pu">ج.م</span></span>' +
+        '</div>' +
+        (chips ? '<div class="prod-units">' + chips + '</div>' : '');
+    }).join('');
+  }
+
+  function renderProductSuggestions() {
+    if (!el.prodList) return;
+    var seen = {}, names = [];
+    for (var i = 0; i < state.expenses.length; i++) {
+      var n = state.expenses[i].product;
+      if (n && !seen[n]) { seen[n] = 1; names.push(n); }
+    }
+    el.prodList.innerHTML = names.slice(0, 50).map(function (n) {
+      return '<option value="' + esc(n) + '"></option>';
+    }).join('');
+  }
+
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); }
 
   /* ---------- form ---------- */
 
@@ -373,6 +478,9 @@
     el.amount.value = String(e.amount);
     el.note.value = e.note || '';
     el.date.value = e.date;
+    el.prodName.value = e.product || '';
+    el.prodQty.value = e.qty ? fmtQty(e.qty) : '';
+    el.prodUnit.value = e.unit || 'كيلو';
     selectedCat = e.cat;
     selectedPay = e.pay;
     renderChips();
@@ -388,6 +496,9 @@
     el.note.value = '';
     autoGrow();
     el.date.value = todayISO();
+    if (el.prodName) el.prodName.value = '';
+    if (el.prodQty) el.prodQty.value = '';
+    if (el.prodUnit) el.prodUnit.value = 'كيلو';
     if (!keepCat) selectedCat = CATS[0].id;
     selectedPay = PAYS[0];
     renderChips();
@@ -403,6 +514,11 @@
       return;
     }
     var date = isISO(el.date.value) ? el.date.value : todayISO();
+    var product = el.prodName ? el.prodName.value.trim().slice(0, 40) : '';
+    var qtyRaw = el.prodQty ? String(el.prodQty.value).replace(/[\u0660-\u0669]/g, function (d) { return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)); }).replace(',', '.') : '';
+    var qty = parseFloat(qtyRaw);
+    if (!isFinite(qty) || qty <= 0) qty = null;
+    var unit = el.prodUnit && UNITS.indexOf(el.prodUnit.value) >= 0 ? el.prodUnit.value : 'كيلو';
 
     if (editingId) {
       for (var i = 0; i < state.expenses.length; i++) {
@@ -412,6 +528,9 @@
           state.expenses[i].note = el.note.value.trim().slice(0, 200);
           state.expenses[i].date = date;
           state.expenses[i].pay = selectedPay;
+          state.expenses[i].product = product;
+          state.expenses[i].qty = product ? qty : null;
+          state.expenses[i].unit = product ? unit : '';
         }
       }
       persist();
@@ -430,6 +549,9 @@
       note: el.note.value.trim().slice(0, 200),
       date: date,
       pay: selectedPay,
+      product: product,
+      qty: product ? qty : null,
+      unit: product ? unit : '',
       created: Date.now()
     });
     persist();
@@ -494,9 +616,10 @@
   }
 
   function exportCSV() {
-    var lines = ['التاريخ,التصنيف,البيان,المبلغ,طريقة الدفع,ملاحظات'];
+    var lines = ['التاريخ,التصنيف,البيان,المبلغ,طريقة الدفع,ملاحظات,المنتج,الكمية,الوحدة'];
     sorted().forEach(function (e) {
-      lines.push([e.date, catById(e.cat).name, e.note, e.amount, e.pay, ''].map(csvCell).join(','));
+      lines.push([e.date, catById(e.cat).name, e.note, e.amount, e.pay, '',
+        e.product || '', e.qty ? fmtQty(e.qty) : '', e.unit || ''].map(csvCell).join(','));
     });
     download('masrofy-' + todayISO() + '.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv');
     toast('تم تصدير CSV');
@@ -525,7 +648,7 @@
     return 'other';
   }
 
-  function contentKey(e) { return [e.date, e.cat, e.amount, e.note].join('|'); }
+  function contentKey(e) { return [e.date, e.cat, e.amount, e.note, e.product || '', e.qty || '', e.unit || ''].join('|'); }
 
   function mergeExpenses(incoming) {
     var seen = {};
@@ -560,14 +683,30 @@
           added = mergeExpenses(arr);
         } else {
           var rows = parseCSV(trimmed);
-          if (rows.length && /التاريخ/.test(rows[0][0] || '')) rows.shift();
-          var list = rows.filter(function (r) { return r.length >= 2 && String(r[0]).trim(); }).map(function (r) {
+          var cols = { date: 0, cat: 1, note: 2, amount: 3, pay: 4, product: -1, qty: -1, unit: -1 };
+          if (rows.length && /التاريخ/.test(rows[0][0] || '')) {
+            var head = rows[0].map(function (c) { return String(c).trim(); });
+            rows.shift();
+            cols.date = head.indexOf('التاريخ');
+            cols.cat = head.indexOf('التصنيف');
+            cols.note = head.indexOf('البيان');
+            cols.amount = head.indexOf('المبلغ');
+            cols.pay = head.indexOf('طريقة الدفع');
+            cols.product = head.indexOf('المنتج');
+            cols.qty = head.indexOf('الكمية');
+            cols.unit = head.indexOf('الوحدة');
+          }
+          function at(r, i) { return i >= 0 && i < r.length ? String(r[i] || '').trim() : ''; }
+          var list = rows.filter(function (r) { return r.length >= 2 && at(r, cols.date); }).map(function (r) {
             return {
-              date: String(r[0] || '').trim().replace(/\//g, '-'),
-              cat: catByName(r[1]),
-              amount: parseAmount(r[3]),
-              pay: PAYS.indexOf(String(r[4] || '').trim()) >= 0 ? String(r[4]).trim() : PAYS[0],
-              note: String(r[2] || r[5] || '').trim()
+              date: at(r, cols.date).replace(/\//g, '-'),
+              cat: catByName(at(r, cols.cat)),
+              amount: parseAmount(at(r, cols.amount)),
+              pay: PAYS.indexOf(at(r, cols.pay)) >= 0 ? at(r, cols.pay) : PAYS[0],
+              note: at(r, cols.note) || '',
+              product: at(r, cols.product),
+              qty: at(r, cols.qty) ? parseAmount(at(r, cols.qty)) : null,
+              unit: at(r, cols.unit)
             };
           });
           added = mergeExpenses(list);
@@ -613,10 +752,10 @@
     if (item) setEdit(item.getAttribute('data-id'));
   });
 
-  [el.prevMonth, el.prevMonth2].forEach(function (b) {
+  [el.prevMonth, el.prevMonth2, el.prevMonth3].forEach(function (b) {
     if (b) b.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
   });
-  [el.nextMonth, el.nextMonth2].forEach(function (b) {
+  [el.nextMonth, el.nextMonth2, el.nextMonth3].forEach(function (b) {
     if (b) b.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
   });
   if (el.monthsList) {
@@ -807,7 +946,7 @@
 
   /* ---------- tabs ---------- */
 
-  var TABS = ['expenses', 'gold', 'fx', 'summary'];
+  var TABS = ['expenses', 'gold', 'fx', 'products', 'summary'];
 
   function showTab(name) {
     if (TABS.indexOf(name) < 0) name = 'expenses';
