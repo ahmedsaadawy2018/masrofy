@@ -36,6 +36,7 @@ QNB_ENDPOINTS = [
     "https://www.qnb.com.eg/QNBAAFXRatesApp/ExchangeRates",
     "https://rates.bebasata.qnb.com.eg/BeRestApi/services/getCurrencyRate",
 ]
+TA3WEEM_QNB = "https://ta3weem.com/en/banks/qatar-national-bank-alahli-qnb-alahli"
 CURRENCY_API = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"
 OLD_GOLD_PAGES = [
     ("dahabchart", "https://dahabchart.com/news/gold-price-today"),
@@ -127,7 +128,7 @@ def parse_qnb_payload(body):
             rows = [rows]
         for row in rows:
             code = (row.get("currencyCode") or row.get("code") or "").upper()
-            sell = row.get("fxSellRate") or row.get("sellRate") or row.get("sell")
+            sell = row.get("fxBuyRate") or row.get("buyRate") or row.get("buy")
             try:
                 sell = float(sell)
             except (TypeError, ValueError):
@@ -141,7 +142,7 @@ def parse_qnb_payload(body):
                 continue
             code = (row.get("currencyCode") or row.get("code") or "").upper()
             try:
-                sell = float(row.get("fxSellRate") or row.get("sellRate") or row.get("sell"))
+                sell = float(row.get("fxBuyRate") or row.get("buyRate") or row.get("buy"))
             except (TypeError, ValueError):
                 continue
             if code:
@@ -152,7 +153,7 @@ def parse_qnb_payload(body):
     for code in FX_KEYS:
         m = re.search(code + r"\s+([\d,\.]+)\s+([\d,\.]+)", text)
         if m:
-            rates[code] = to_num(m.group(2))
+            rates[code] = to_num(m.group(1))
     return rates
 
 
@@ -165,13 +166,42 @@ def qnb_sane(rates):
         return False
     if not (usd * 1.02 <= eur <= usd * 1.4):
         return False
-    if not (usd / 4.0 <= sar <= usd / 3.4):
+    if not (usd / 4.1 <= sar <= usd / 3.45):
         return False
-    if not (usd / 5.6 <= aed <= usd / 5.2):
+    if not (usd / 4.1 <= aed <= usd / 3.35):
         return False
     if not (usd * 1.05 <= gbp <= usd * 1.6):
         return False
     return True
+
+
+def parse_ta3weem(html):
+    """جدول QNB على ta3weem: (USD) شراء نسبة بيع نسبة وقت تاريخ"""
+    text = norm(html)
+    rates, stamp = {}, ""
+    for code in FX_KEYS:
+        rx = (r"\(" + code + r"\) ([\d,\.]+) [\d\.]+% ([\d,\.]+) [\d\.]+% "
+              r"(\d{1,2}:\d{2}) (\d{1,2})/(\d{1,2})/(\d{4})")
+        m = re.search(rx, text)
+        if not m:
+            continue
+        rates[code] = to_num(m.group(1))  # سعر الشراء
+        if not stamp:
+            stamp = "%s-%02d-%02dT%s:00+02:00" % (m.group(6), int(m.group(5)), int(m.group(4)), m.group(3))
+    return rates, stamp
+
+
+def fetch_ta3weem():
+    try:
+        html = fetch(TA3WEEM_QNB)
+    except Exception as exc:
+        print("ta3weem failed", exc)
+        return None, ""
+    rates, stamp = parse_ta3weem(html)
+    if qnb_sane(rates):
+        return {k: round(rates[k], 2) for k in FX_KEYS}, stamp
+    print("ta3weem unusable", sorted(rates.items())[:6])
+    return None, ""
 
 
 def fetch_qnb():
@@ -352,17 +382,23 @@ def main():
         print("edahab failed:", exc)
 
     # ---- fx
-    fx, fx_source = None, ""
+    fx, fx_source, fx_url, fx_note, fx_stamp = None, "", "", "", ""
     fx, qnb_url = fetch_qnb()
     if fx:
-        fx_source = "QNB"
+        fx_source, fx_url = "QNB", QNB_URL
+        fx_note = "سعر الشراء من بنك QNB مباشرة"
         sources.append({"what": "أسعار العملات", "from": "QNB", "url": QNB_URL, "used": True})
-        fx_note = "سعر البيع من بنك QNB"
     else:
+        fx, fx_stamp = fetch_ta3weem()
+        if fx:
+            fx_source, fx_url = "QNB", TA3WEEM_QNB
+            fx_note = "سعر الشراء · الرقم عن طريق ta3weem"
+            sources.append({"what": "أسعار العملات", "from": "QNB (عبر ta3weem)", "url": TA3WEEM_QNB, "used": True})
+    if not fx:
         try:
             fx, api_url = fetch_fx_fallback()
-            fx_source = "currency-api (احتياطي)"
-            fx_note = "سعر السوق من مصدر احتياطي (QNB مش متاح دلوقتي)"
+            fx_source, fx_url = "currency-api (احتياطي)", api_url
+            fx_note = "سعر السوق، QNB مش متاح دلوقتي"
             sources.append({"what": "أسعار العملات", "from": "currency-api", "url": api_url, "used": True})
         except Exception as exc:
             print("fx failed completely:", exc)
@@ -398,7 +434,7 @@ def main():
                         "url": EDAHAB_URL if gold_source == "eDahab" else "",
                         "note": gold_note,
                         "updated_at": gold.get("stamp") or ""},
-        "source_fx": {"name": fx_source, "url": QNB_URL if fx_source == "QNB" else CURRENCY_API, "note": fx_note},
+        "source_fx": {"name": fx_source, "url": fx_url, "note": fx_note, "updated_at": fx_stamp},
         "sources": sources,
         "gold": {
             "g24": gold["g24"],
