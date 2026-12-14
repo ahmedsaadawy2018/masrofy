@@ -1,18 +1,19 @@
 {
-  "updated_at": "2026-12-14T18:24:33+02:00",
-  "updated_label": "الاثنين 14 ديسمبر 2026 · 6:24 م",
+  "updated_at": "2026-12-14T18:28:17+02:00",
+  "updated_label": "الاثنين 14 ديسمبر 2026 · 6:28 م",
   "stale_after_hours": 3,
   "estimated": false,
   "source_gold": {
     "name": "eDahab",
     "url": "https://edahabapp.com/prices-dashboard",
     "note": "سعر البيع",
-    "updated_at": "2026-12-14T18:24:00+02:00"
+    "updated_at": "2026-12-14T18:28:00+02:00"
   },
   "source_fx": {
-    "name": "currency-api (احتياطي)",
-    "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json",
-    "note": "سعر السوق من مصدر احتياطي (QNB مش متاح دلوقتي)"
+    "name": "QNB",
+    "url": "https://ta3weem.com/en/banks/qatar-national-bank-alahli-qnb-alahli",
+    "note": "سعر الشراء · الرقم عن طريق ta3weem",
+    "updated_at": "2026-12-14T18:27:00+02:00"
   },
   "sources": [
     {
@@ -23,8 +24,8 @@
     },
     {
       "what": "أسعار العملات",
-      "from": "currency-api",
-      "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json",
+      "from": "QNB (عبر ta3weem)",
+      "url": "https://ta3weem.com/en/banks/qatar-national-bank-alahli-qnb-alahli",
       "used": true
     }
   ],
@@ -36,18 +37,18 @@
     "ounce_usd": 3676.5
   },
   "fx": {
-    "USD": 54.02,
-    "EUR": 58.26,
-    "SAR": 14.4,
-    "AED": 14.71,
-    "GBP": 69.87
+    "USD": 54.25,
+    "EUR": 58.32,
+    "SAR": 14.37,
+    "AED": 14.68,
+    "GBP": 69.83
   },
   "usd_change": {
     "previous_close": 54.26,
     "previous_date": "2026-12-12",
-    "delta": -0.24,
+    "delta": -0.01,
     "threshold": 0.5,
     "last_hour_value": 54.02,
-    "last_hour_at": "2026-12-14T18:24:28+02:00"
+    "last_hour_at": "2026-12-14T18:28:11+02:00"
   }
 }
