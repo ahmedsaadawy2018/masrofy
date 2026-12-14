@@ -611,7 +611,12 @@
   function setSource(node, src, fallback) {
     if (!node) return;
     if (!src || !src.name) { node.textContent = ''; return; }
-    node.textContent = 'المصدر: ' + src.name + (src.note ? ' · ' + src.note : '');
+    var txt = 'المصدر: ' + src.name + (src.note ? ' · ' + src.note : '');
+    if (src.updated_at) {
+      var d = new Date(src.updated_at);
+      if (!isNaN(d.getTime())) txt += ' · تحديث الموقع ' + arTime(d);
+    }
+    node.textContent = txt;
     node.className = 'src' + (fallback ? ' srcwarn' : '');
   }
 
