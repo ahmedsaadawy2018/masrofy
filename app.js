@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '5';
+  var VERSION = '6';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', em: '⛽' },
@@ -29,6 +29,13 @@
     toast: document.getElementById('toast'),
     monthTotal: document.getElementById('monthTotal'),
     monthLabel: document.getElementById('monthLabel'),
+    msTotal: document.getElementById('msTotal'),
+    msCount: document.getElementById('msCount'),
+    sumMonthLabel: document.getElementById('sumMonthLabel'),
+    goldAge: document.getElementById('goldAge'),
+    goldNote: document.getElementById('goldNote'),
+    fxAge: document.getElementById('fxAge'),
+    fxNote: document.getElementById('fxNote'),
     statTotal: document.getElementById('statTotal'),
     statCount: document.getElementById('statCount'),
     statTop: document.getElementById('statTop'),
@@ -113,7 +120,7 @@
 
   function autoGrow() {
     var t = el.note;
-    if (!t) return;
+    if (!t || !t.style) return;
     t.style.height = 'auto';
     t.style.height = Math.max(92, Math.min(220, t.scrollHeight)) + 'px';
   }
@@ -202,6 +209,9 @@
     }
     el.monthTotal.textContent = fmt(total);
     el.monthLabel.textContent = monthName(mk);
+    if (el.sumMonthLabel) el.sumMonthLabel.textContent = monthName(mk);
+    if (el.msTotal) el.msTotal.textContent = fmt(total);
+    if (el.msCount) el.msCount.textContent = String(count);
     el.statTotal.textContent = fmt(total) + ' ج.م';
     el.statCount.textContent = String(count);
 
@@ -517,9 +527,19 @@
 
   var FX_NAMES = { USD: 'دولار أمريكي', EUR: 'يورو', SAR: 'ريال سعودي', AED: 'درهم إماراتي', GBP: 'جنيه إسترليني' };
 
-  function priceRow(label, value, unit, cls) {
-    return '<div class="prow' + (cls ? ' ' + cls : '') + '"><span class="pl">' + esc(label) + '</span>' +
+  function priceRow(label, value, unit) {
+    return '<div class="prow"><span class="pl">' + esc(label) + '</span>' +
       '<span class="pv">' + esc(value) + (unit ? '<span class="pu">' + esc(unit) + '</span>' : '') + '</span></div>';
+  }
+
+  function setAge(node, when, stale) {
+    if (!node) return;
+    node.textContent = when ? ('آخر تحديث: ' + when) : '';
+    node.className = 'muted' + (stale ? ' pold' : '');
+  }
+
+  function setNote(node, text) {
+    if (node) node.textContent = text;
   }
 
   function renderPrices(p) {
@@ -546,24 +566,58 @@
     }
     var limit = p.stale_after_hours || 24;
     var stale = !isNaN(hours) && hours > limit;
-    el.pricesAge.textContent = when ? ('آخر تحديث: ' + when) : '';
-    el.pricesAge.className = 'muted' + (stale ? ' pold' : '');
-    el.pricesNote.textContent = stale
+    setAge(el.goldAge, when, stale);
+    setAge(el.fxAge, when, stale);
+    setNote(el.goldNote, stale
       ? 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.'
-      : 'أسعار الصاغة في مصر والعملات مقابل الجنيه.';
+      : 'سعر الجرام في الصاغة المصرية، والأونصة بالسعر العالمي.');
+    setNote(el.fxNote, stale
+      ? 'الأسعار دي قديمة (أقدم من ' + limit + ' ساعة) - خدها كمؤشر بس.'
+      : 'سعر العملة بالجنيه المصري.');
+  }
+
+  function pricesUnavailable() {
+    el.goldRows.innerHTML = '';
+    el.fxRows.innerHTML = '';
+    setAge(el.goldAge, '', false);
+    setAge(el.fxAge, '', false);
+    var msg = 'الأسعار غير متاحة دلوقتي - هتظهر أول ما النت يرجع.';
+    setNote(el.goldNote, msg);
+    setNote(el.fxNote, msg);
   }
 
   function loadPrices() {
-    if (!window.fetch) { el.pricesNote.textContent = 'الأسعار غير متاحة دلوقتي.'; return; }
+    if (!window.fetch) { pricesUnavailable(); return; }
     fetch('prices.json', { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
       .then(function (p) { renderPrices(p); })
-      .catch(function () {
-        el.goldRows.innerHTML = '';
-        el.fxRows.innerHTML = '';
-        el.pricesAge.textContent = '';
-        el.pricesNote.textContent = 'الأسعار غير متاحة دلوقتي - هتظهر أول ما النت يرجع.';
-      });
+      .catch(function () { pricesUnavailable(); });
+  }
+
+  /* ---------- tabs ---------- */
+
+  var TABS = ['expenses', 'gold', 'fx', 'summary'];
+
+  function showTab(name) {
+    if (TABS.indexOf(name) < 0) name = 'expenses';
+    TABS.forEach(function (t) {
+      var view = document.getElementById('view-' + t);
+      if (view) view.hidden = (t !== name);
+    });
+    var buttons = document.querySelectorAll('.tab');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-selected', buttons[i].getAttribute('data-view') === name ? 'true' : 'false');
+    }
+    window.scrollTo(0, 0);
+  }
+
+  var tabbar = document.querySelector('.tabbar');
+  if (tabbar) {
+    tabbar.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-view]') : null;
+      if (!b) return;
+      showTab(b.getAttribute('data-view'));
+    });
   }
 
   /* ---------- boot ---------- */
