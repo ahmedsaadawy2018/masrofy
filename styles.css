@@ -178,3 +178,11 @@ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   .month-strip{background:#17302c;border-color:#22453f}
   .ms-lbl,.ms-val{color:#8fe0d4}
 }
+
+.update-bar{
+  position:fixed;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:45;
+  display:block;width:auto;min-height:50px;padding:12px 16px;border:0;border-radius:16px;
+  background:#b45309;color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer;
+  box-shadow:0 8px 22px rgba(180,83,9,.35);text-align:center;
+}
+.update-bar[hidden]{display:none}
