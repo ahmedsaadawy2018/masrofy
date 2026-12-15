@@ -7,8 +7,10 @@
 - لو مصدر فشل، بنرجع للمصدر القديم وبنكتب في الملف إن الرقم من المصدر الاحتياطي.
 
 قواعد مهمة:
-- مفيش كتابة ولا كوميت لو الأرقام ما اتغيرتش، إلا لو عدّى 3 ساعات (نبضة) عشان
-  التطبيق ما يفتكرش إن الأسعار قديمة وهي شغالة.
+- مفيش كتابة ولا كوميت لو الأرقام ما اتغيرتش، إلا لو عدّى ساعة (نبضة) عشان
+  وقت التحديث في التطبيق يفضل حقيقي (آخر مرة اتشيكت الأسعار).
+- تنبيه "الأسعار قديمة" في التطبيق ليه حد لوحده (STALE_AFTER_HOURS = 3) ومش مربوط
+  بالنبضة، عشان ما يطلعش والخط شغال.
 - usd_change.previous_close هو سعر الدولار وقت آخر تغيير يوم، مش آخر ساعة.
 """
 
@@ -45,7 +47,8 @@ OLD_GOLD_PAGES = [
 
 OUNCE_GRAMS = 31.1034768
 FX_KEYS = ["USD", "EUR", "SAR", "AED", "GBP"]
-HEARTBEAT_HOURS = 3
+HEARTBEAT_HOURS = 1      # نكتب الملف كل ساعة على الأقل حتى لو الأرقام ما اتغيرتش
+STALE_AFTER_HOURS = 3    # التطبيق يعتبر الأسعار قديمة بعد 3 ساعات من غير تحديث
 
 
 def fetch(url, timeout=30, accept="text/html,application/xhtml+xml"):
@@ -428,7 +431,7 @@ def main():
     payload = {
         "updated_at": now.replace(microsecond=0).isoformat(),
         "updated_label": arabic_label(now),
-        "stale_after_hours": HEARTBEAT_HOURS,
+        "stale_after_hours": STALE_AFTER_HOURS,
         "estimated": estimated,
         "source_gold": {"name": gold_source,
                         "url": EDAHAB_URL if gold_source == "eDahab" else "",
