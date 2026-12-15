@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <header class="topbar">
@@ -19,7 +19,7 @@
     <span>مصروفي</span>
   </div>
   <div class="total-pill">
-    <span class="pill-lbl">صرفت الشهر ده</span>
+    <span class="pill-lbl">صرفت <span id="pillMonth">الشهر ده</span></span>
     <span class="pill-val"><span id="monthTotal">0</span> <small>ج.م</small></span>
   </div>
 </header>
@@ -27,6 +27,15 @@
 <main>
   <!-- المصروفات -->
   <section class="view" id="view-expenses" role="tabpanel" aria-label="المصروفات">
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="monthLabel" class="ms-lbl"></span>
+        <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
+    </div>
+
     <section class="card add-card">
       <div class="amount-wrap">
         <label for="amount">المبلغ</label>
@@ -38,7 +47,7 @@
 
       <div class="field">
         <span class="field-lbl">التصنيف</span>
-        <div class="chips" id="catChips" role="group" aria-label="التصنيف"></div>
+        <div class="cats" id="catChips" role="group" aria-label="التصنيف"></div>
       </div>
 
       <div class="field">
@@ -77,15 +86,6 @@
       <button id="cancelBtn" class="ghost" type="button" hidden>إلغاء التعديل</button>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </section>
-
-    <div class="month-strip msnav">
-      <button type="button" class="msnav-btn" id="prevMonth" aria-label="الشهر اللي فات">&#8249;</button>
-      <div class="msnav-mid">
-        <span id="monthLabel" class="ms-lbl"></span>
-        <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
-      </div>
-      <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
-    </div>
 
     <section class="card">
       <div class="card-head">
@@ -233,6 +233,6 @@
   </div>
 </div>
 
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
