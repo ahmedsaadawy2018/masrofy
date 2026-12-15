@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <header class="topbar">
@@ -85,6 +85,15 @@
       <button id="saveBtn" class="primary" type="button">سجّل المصروف</button>
       <button id="cancelBtn" class="ghost" type="button" hidden>إلغاء التعديل</button>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>المصروفات المتكررة</h2>
+        <span class="muted">بتتسجل لوحدها كل شهر</span>
+      </div>
+      <div id="recList" class="rlist"></div>
+      <button id="recAddBtn" class="ghost" type="button">ضيف مصروف متكرر</button>
     </section>
 
     <section class="card">
@@ -226,6 +235,21 @@
   </button>
 </nav>
 
+<div class="sheet" id="recSheet" hidden>
+  <div class="sheet-card">
+    <h2 style="margin:0 0 10px">مصروف متكرر</h2>
+    <label class="field-lbl" for="recAmount">المبلغ</label>
+    <input id="recAmount" type="text" inputmode="decimal" placeholder="0">
+    <span class="field-lbl" style="display:block;margin:12px 0 7px">التصنيف</span>
+    <div class="cats" id="recCats" role="group" aria-label="تصنيف المتكرر"></div>
+    <label class="field-lbl" for="recDay" style="display:block;margin:12px 0 7px">يوم الشهر</label>
+    <input id="recDay" type="text" inputmode="numeric" placeholder="1">
+    <label class="field-lbl" for="recNote" style="display:block;margin:12px 0 7px">ملاحظة</label>
+    <input id="recNote" type="text" placeholder="اختياري">
+    <button id="recSave" class="primary" type="button">احفظ المتكرر</button>
+    <button id="recCancel" class="ghost" type="button">إلغاء</button>
+  </div>
+</div>
 <div class="sheet" id="confirmSheet" hidden>
   <div class="sheet-card">
     <p id="confirmText">تحذف المصروف ده؟</p>
@@ -234,6 +258,6 @@
   </div>
 </div>
 
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
