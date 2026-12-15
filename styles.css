@@ -59,21 +59,21 @@ h2{margin:0;font-size:var(--fs-title);font-weight:800;line-height:1.35}
 
 /* ---------- المبلغ ---------- */
 .amount-wrap label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:0}
-.amount-row{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--brand-soft);padding:2px 0 4px}
+.amount-row{display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--brand-soft);padding:0 0 3px}
 #amount{border:0;outline:0;background:transparent;flex:1;min-width:0;font:inherit;font-size:38px;font-weight:800;
   color:var(--ink);padding:0;font-variant-numeric:tabular-nums;line-height:1.25}
 #amount::placeholder{color:#c3cfcd}
 .cur{font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap}
 
 /* ---------- الحقول ---------- */
-.field{margin-top:14px}
+.field{margin-top:12px}
 .field-lbl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:7px}
 input[type=text],input[type=date],textarea,select{
   width:100%;min-height:50px;border:1px solid var(--line);border-radius:13px;
   padding:12px 13px;font:inherit;font-size:16px;background:var(--surface2);color:var(--ink);
   -webkit-appearance:none;appearance:none;
 }
-textarea{min-height:56px;line-height:1.55;resize:none;overflow:auto;display:block}
+textarea{min-height:52px;line-height:1.55;resize:none;overflow:auto;display:block}
 input[type=date]{padding:11px 13px}
 input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft);outline:0}
 input::placeholder,textarea::placeholder{color:#9aa8a5}
@@ -204,6 +204,7 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
 .prod-row{display:grid;grid-template-columns:1.5fr .8fr 1fr;gap:8px}
 .prod-row input,.prod-row select{min-height:48px;font-size:15px}
 .prod-row select{padding:0 10px}
+.prod-top{margin:0;font-size:16px;font-weight:800;line-height:1.55}
 .prod-units{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .pu-chip{font-size:12px;font-weight:700;color:var(--brand-dark);background:var(--brand-soft);border-radius:999px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums}
 
