@@ -2,19 +2,19 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '17';
+  var VERSION = '18';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
-    { id: 'benzine', name: 'بنزين', em: '⛽' },
-    { id: 'food',    name: 'أكل وخروجات', em: '🍔' },
-    { id: 'smoke',   name: 'سجائر', em: '🚬' },
-    { id: 'phone',   name: 'موبايل وإنترنت', em: '📱' },
-    { id: 'home',    name: 'مصروف البيت', em: '🏠' },
-    { id: 'valu',    name: 'قسط valU', em: '🧾' },
-    { id: 'visa',    name: 'فيزا الأهلي', em: '💳' },
-    { id: 'gam3eya', name: 'جمعية', em: '🤝' },
-    { id: 'saving',  name: 'تحويلات/ادخار', em: '💰' },
-    { id: 'other',   name: 'أخرى', em: '📦' }
+    { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
+    { id: 'food',    name: 'أكل وخروجات', short: 'أكل', em: '🍔' },
+    { id: 'smoke',   name: 'سجائر', short: 'سجائر', em: '🚬' },
+    { id: 'phone',   name: 'موبايل وإنترنت', short: 'موبايل', em: '📱' },
+    { id: 'home',    name: 'مصروف البيت', short: 'البيت', em: '🏠' },
+    { id: 'valu',    name: 'قسط valU', short: 'valU', em: '🧾' },
+    { id: 'visa',    name: 'فيزا الأهلي', short: 'الأهلي', em: '💳' },
+    { id: 'gam3eya', name: 'جمعية', short: 'جمعية', em: '🤝' },
+    { id: 'saving',  name: 'تحويلات/ادخار', short: 'ادخار', em: '💰' },
+    { id: 'other',   name: 'أخرى', short: 'أخرى', em: '📦' }
   ];
   var PAYS = ['كاش', 'فيزا', 'محفظة'];
   var UNITS = ['كيلو', 'قطعة', 'لتر', 'علبة', 'كرتونة'];
@@ -29,6 +29,7 @@
     cancelBtn: document.getElementById('cancelBtn'),
     toast: document.getElementById('toast'),
     monthTotal: document.getElementById('monthTotal'),
+    pillMonth: document.getElementById('pillMonth'),
     monthLabel: document.getElementById('monthLabel'),
     prevMonth: document.getElementById('prevMonth'),
     nextMonth: document.getElementById('nextMonth'),
@@ -289,8 +290,9 @@
 
   function renderChips() {
     el.catChips.innerHTML = CATS.map(function (c) {
-      return '<button type="button" class="chip" data-cat="' + c.id + '" aria-pressed="' +
-        (c.id === selectedCat ? 'true' : 'false') + '"><span class="em">' + c.em + '</span>' + esc(c.name) + '</button>';
+      return '<button type="button" class="cat" data-cat="' + c.id + '" aria-pressed="' +
+        (c.id === selectedCat ? 'true' : 'false') + '" aria-label="' + esc(c.name) + '">' +
+        '<span class="em">' + c.em + '</span>' + esc(c.short || c.name) + '</button>';
     }).join('');
     el.payChips.innerHTML = PAYS.map(function (p) {
       return '<button type="button" class="chip" data-pay="' + esc(p) + '" aria-pressed="' +
@@ -309,6 +311,7 @@
     }
     el.monthTotal.textContent = fmt(total);
     el.monthLabel.textContent = monthName(mk);
+    if (el.pillMonth) el.pillMonth.textContent = mk === thisMonth() ? 'الشهر ده' : monthName(mk);
     if (el.sumMonthLabel) el.sumMonthLabel.textContent = monthName(mk);
     if (el.sumMonthLabel2) el.sumMonthLabel2.textContent = monthName(mk);
     if (el.msTotal) el.msTotal.textContent = fmt(total);
