@@ -55,6 +55,8 @@
     msTotal: document.getElementById('msTotal'),
     msCount: document.getElementById('msCount'),
     sumMonthLabel: document.getElementById('sumMonthLabel'),
+    sumTotal2: document.getElementById('sumTotal2'),
+    sumCount2: document.getElementById('sumCount2'),
     goldAge: document.getElementById('goldAge'),
     goldNote: document.getElementById('goldNote'),
     fxAge: document.getElementById('fxAge'),
@@ -314,6 +316,8 @@
     if (el.pillMonth) el.pillMonth.textContent = mk === thisMonth() ? 'الشهر ده' : monthName(mk);
     if (el.sumMonthLabel) el.sumMonthLabel.textContent = monthName(mk);
     if (el.sumMonthLabel2) el.sumMonthLabel2.textContent = monthName(mk);
+    if (el.sumTotal2) el.sumTotal2.textContent = fmt(total);
+    if (el.sumCount2) el.sumCount2.textContent = String(count);
     if (el.msTotal) el.msTotal.textContent = fmt(total);
     if (el.msCount) el.msCount.textContent = String(count);
     el.statTotal.textContent = fmt(total) + ' ج.م';
