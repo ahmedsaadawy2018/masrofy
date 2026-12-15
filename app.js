@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '19';
+  var VERSION = '20';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -56,6 +56,15 @@
     msCount: document.getElementById('msCount'),
     sumMonthLabel: document.getElementById('sumMonthLabel'),
     sumTotal2: document.getElementById('sumTotal2'),
+    recList: document.getElementById('recList'),
+    recAddBtn: document.getElementById('recAddBtn'),
+    recSheet: document.getElementById('recSheet'),
+    recAmount: document.getElementById('recAmount'),
+    recCats: document.getElementById('recCats'),
+    recDay: document.getElementById('recDay'),
+    recNote: document.getElementById('recNote'),
+    recSave: document.getElementById('recSave'),
+    recCancel: document.getElementById('recCancel'),
     sumCount2: document.getElementById('sumCount2'),
     goldAge: document.getElementById('goldAge'),
     goldNote: document.getElementById('goldNote'),
@@ -250,6 +259,7 @@
       product: product,
       qty: product ? qty : null,
       unit: product ? unit : '',
+      rec: typeof raw.rec === 'string' && raw.rec ? raw.rec : '',
       created: typeof raw.created === 'number' ? raw.created : Date.now()
     };
   }
@@ -257,7 +267,7 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (!raw) return { expenses: [] };
+      if (!raw) return { expenses: [], recurring: [] };
       var data = JSON.parse(raw);
       var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
       var out = [];
@@ -265,15 +275,21 @@
         var n = normalize(arr[i]);
         if (n) out.push(n);
       }
-      return { expenses: out };
+      var recs = [];
+      var rawRecs = data && Array.isArray(data.recurring) ? data.recurring : [];
+      for (var j = 0; j < rawRecs.length; j++) {
+        var r = normalizeRec(rawRecs[j]);
+        if (r) recs.push(r);
+      }
+      return { expenses: out, recurring: recs };
     } catch (e) {
-      return { expenses: [] };
+      return { expenses: [], recurring: [] };
     }
   }
 
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses }));
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [] }));
       return true;
     } catch (e) {
       toast('مش قادر أحفظ على الموبايل', true);
@@ -286,6 +302,79 @@
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return (b.created || 0) - (a.created || 0);
     });
+  }
+
+  /* ---------- المصروفات المتكررة ---------- */
+
+  function normalizeRec(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var amount = Math.round(parseFloat(raw.amount) * 100) / 100;
+    if (!isFinite(amount) || amount <= 0) return null;
+    var day = parseInt(raw.day, 10);
+    if (!isFinite(day) || day < 1) day = 1;
+    if (day > 31) day = 31;
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
+      amount: amount,
+      cat: raw.cat && catById(raw.cat).id === raw.cat ? raw.cat : 'other',
+      note: typeof raw.note === 'string' ? raw.note.slice(0, 120) : '',
+      pay: PAYS.indexOf(raw.pay) >= 0 ? raw.pay : PAYS[0],
+      day: day,
+      on: raw.on !== false,
+      from: typeof raw.from === 'string' && /^\d{4}-\d{2}$/.test(raw.from) ? raw.from : ''
+    };
+  }
+
+  function monthsFrom(start, end) {
+    var out = [], k = start, guard = 0;
+    while (k <= end && guard++ < 240) { out.push(k); k = shiftMonth(k, 1); }
+    return out;
+  }
+
+  // بيسجل المصروف المتكرر في الشهور اللي عدّت ومسجلهوش، من غير تكرار
+  function runRecurring() {
+    var list = state.recurring || [];
+    if (!list.length) return 0;
+    var today = todayISO(), curKey = today.slice(0, 7), made = 0;
+    list.forEach(function (r) {
+      if (r.on === false) return;
+      var start = r.from || curKey;
+      if (start > curKey) start = curKey;
+      monthsFrom(start, curKey).forEach(function (mk) {
+        var day = Math.min(r.day || 1, daysInMonth(mk));
+        var date = mk + '-' + pad(day);
+        if (date > today) return;
+        var exists = state.expenses.some(function (e) { return e.rec === r.id && e.date.slice(0, 7) === mk; });
+        if (exists) return;
+        var made1 = normalize({
+          id: uid(), date: date, cat: r.cat, amount: r.amount, note: r.note, pay: r.pay, rec: r.id
+        });
+        if (made1) { state.expenses.push(made1); made++; }
+      });
+    });
+    if (made) persist();
+    return made;
+  }
+
+  function renderRec() {
+    if (!el.recList) return;
+    var list = state.recurring || [];
+    if (!list.length) {
+      el.recList.innerHTML = '<p class="empty">مفيش حاجة متكررة. ضيف الأقساط والاشتراكات مرة واحدة وهتتسجل لوحدها كل شهر في يومها.</p>';
+      return;
+    }
+    el.recList.innerHTML = list.map(function (r) {
+      var c = catById(r.cat);
+      return '<div class="rrow' + (r.on === false ? ' off' : '') + '">' +
+        '<button type="button" class="rtoggle" data-rectog="' + esc(r.id) + '" aria-pressed="' + (r.on === false ? 'false' : 'true') + '">' +
+          '<span class="rem">' + c.em + '</span>' +
+          '<span class="rtxt"><span class="rname">' + esc(c.name) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
+          '<span class="rsub">يوم ' + (r.day || 1) + ' من الشهر · ' + (r.on === false ? 'موقوف' : 'شغال') + '</span></span>' +
+          '<b class="ramt">' + fmt(r.amount) + '</b>' +
+        '</button>' +
+        '<button type="button" class="del" data-recdel="' + esc(r.id) + '" aria-label="حذف المتكرر">✕</button>' +
+        '</div>';
+    }).join('');
   }
 
   /* ---------- render ---------- */
@@ -355,6 +444,7 @@
     el.list.innerHTML = items.map(function (e) {
       var c = catById(e.cat);
       var sub = [labelDate(e.date), e.pay, e.note].filter(Boolean).join(' · ');
+      if (e.rec) sub += ' · متكرر';
       return '<li class="item" data-id="' + esc(e.id) + '">' +
         '<span class="em">' + c.em + '</span>' +
         '<span><span class="nm">' + esc(c.name) + '</span><br><span class="sub">' + esc(sub) + '</span></span>' +
@@ -616,7 +706,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); }
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); }
 
   /* ---------- form ---------- */
 
@@ -1120,10 +1210,80 @@
     });
   }
 
+  /* ---------- المصروفات المتكررة: الشيت ---------- */
+
+  var recCat = selectedCat;
+
+  function renderRecCats() {
+    if (!el.recCats) return;
+    el.recCats.innerHTML = CATS.map(function (c) {
+      return '<button type="button" class="cat" data-reccat="' + c.id + '" aria-pressed="' +
+        (c.id === recCat ? 'true' : 'false') + '" aria-label="' + esc(c.name) + '">' +
+        '<span class="em">' + c.em + '</span>' + esc(c.short || c.name) + '</button>';
+    }).join('');
+  }
+
+  function openRecSheet() {
+    if (!el.recSheet) return;
+    el.recAmount.value = '';
+    el.recDay.value = '1';
+    el.recNote.value = '';
+    recCat = selectedCat;
+    renderRecCats();
+    el.recSheet.hidden = false;
+    setTimeout(function () { el.recAmount.focus(); }, 60);
+  }
+
+  function closeRecSheet() { if (el.recSheet) el.recSheet.hidden = true; }
+
+  if (el.recAddBtn) el.recAddBtn.addEventListener('click', openRecSheet);
+  if (el.recCancel) el.recCancel.addEventListener('click', closeRecSheet);
+  if (el.recCats) el.recCats.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-reccat]') : null;
+    if (!b) return;
+    recCat = b.getAttribute('data-reccat');
+    renderRecCats();
+  });
+  if (el.recSave) el.recSave.addEventListener('click', function () {
+    var amount = parseAmount(el.recAmount.value);
+    if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', true); el.recAmount.focus(); return; }
+    var day = parseInt(el.recDay.value, 10);
+    if (!isFinite(day) || day < 1 || day > 31) { toast('اكتب يوم من 1 لـ 31', true); el.recDay.focus(); return; }
+    var item = normalizeRec({ id: uid(), amount: amount, cat: recCat, note: el.recNote.value, day: day, pay: selectedPay, on: true, from: todayISO().slice(0, 7) });
+    state.recurring = state.recurring || [];
+    state.recurring.push(item);
+    persist();
+    closeRecSheet();
+    var made = runRecurring();
+    renderAll();
+    toast(made ? ('اتسجل ' + made + ' مصروف متكرر ✓') : 'اتحفظ المتكرر ✓');
+  });
+  if (el.recList) el.recList.addEventListener('click', function (ev) {
+    var del = ev.target.closest ? ev.target.closest('[data-recdel]') : null;
+    if (del) {
+      var id = del.getAttribute('data-recdel');
+      state.recurring = (state.recurring || []).filter(function (r) { return r.id !== id; });
+      persist();
+      renderRec();
+      toast('اتحذف المتكرر');
+      return;
+    }
+    var tog = ev.target.closest ? ev.target.closest('[data-rectog]') : null;
+    if (tog) {
+      var rid = tog.getAttribute('data-rectog');
+      (state.recurring || []).forEach(function (r) { if (r.id === rid) r.on = (r.on === false); });
+      persist();
+      var made = runRecurring();
+      renderAll();
+      toast(made ? ('اتسجل ' + made + ' مصروف متكرر ✓') : 'اتحفظ التغيير ✓');
+    }
+  });
+
   /* ---------- boot ---------- */
 
   el.date.value = todayISO();
   renderChips();
+  runRecurring();
   renderAll();
   loadPrices();
 
