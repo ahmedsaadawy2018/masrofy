@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 <header class="topbar">
@@ -235,6 +235,17 @@
   </button>
 </nav>
 
+<div class="sheet" id="goalSheet" hidden>
+  <div class="sheet-card">
+    <h2 style="margin:0 0 8px">هدف الادخار</h2>
+    <p class="hint" style="margin:0 0 12px;text-align:center">اكتب المبلغ اللي عايز توّفره كل شهر. الحساب على اللي بتسجله في تصنيف تحويلات/ادخار.</p>
+    <label class="field-lbl" for="goalAmount">المبلغ الشهري</label>
+    <input id="goalAmount" type="text" inputmode="decimal" placeholder="0">
+    <button id="goalSave" class="primary" type="button">احفظ الهدف</button>
+    <button id="goalClear" class="ghost" type="button" hidden>امسح الهدف</button>
+    <button id="goalCancel" class="ghost" type="button">إلغاء</button>
+  </div>
+</div>
 <div class="sheet" id="recSheet" hidden>
   <div class="sheet-card">
     <h2 style="margin:0 0 10px">مصروف متكرر</h2>
@@ -258,6 +269,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
