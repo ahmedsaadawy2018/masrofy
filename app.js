@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '20';
+  var VERSION = '21';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -65,6 +65,12 @@
     recNote: document.getElementById('recNote'),
     recSave: document.getElementById('recSave'),
     recCancel: document.getElementById('recCancel'),
+    savingSlot: document.getElementById('savingSlot'),
+    goalSheet: document.getElementById('goalSheet'),
+    goalAmount: document.getElementById('goalAmount'),
+    goalSave: document.getElementById('goalSave'),
+    goalClear: document.getElementById('goalClear'),
+    goalCancel: document.getElementById('goalCancel'),
     sumCount2: document.getElementById('sumCount2'),
     goldAge: document.getElementById('goldAge'),
     goldNote: document.getElementById('goldNote'),
@@ -267,7 +273,7 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (!raw) return { expenses: [], recurring: [] };
+      if (!raw) return { expenses: [], recurring: [], goal: null };
       var data = JSON.parse(raw);
       var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
       var out = [];
@@ -281,15 +287,15 @@
         var r = normalizeRec(rawRecs[j]);
         if (r) recs.push(r);
       }
-      return { expenses: out, recurring: recs };
+      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal) };
     } catch (e) {
-      return { expenses: [], recurring: [] };
+      return { expenses: [], recurring: [], goal: null };
     }
   }
 
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [] }));
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null }));
       return true;
     } catch (e) {
       toast('مش قادر أحفظ على الموبايل', true);
@@ -305,6 +311,13 @@
   }
 
   /* ---------- المصروفات المتكررة ---------- */
+
+  function normalizeGoal(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var amount = Math.round(parseFloat(raw.amount) * 100) / 100;
+    if (!isFinite(amount) || amount <= 0) return null;
+    return { amount: amount, since: typeof raw.since === 'string' ? raw.since : todayISO() };
+  }
 
   function normalizeRec(raw) {
     if (!raw || typeof raw !== 'object') return null;
@@ -354,6 +367,52 @@
     });
     if (made) persist();
     return made;
+  }
+
+  function savedIn(mk) {
+    var t = 0;
+    for (var i = 0; i < state.expenses.length; i++) {
+      var e = state.expenses[i];
+      if (e.cat === 'saving' && monthOf(e) === mk) t += e.amount;
+    }
+    return Math.round(t * 100) / 100;
+  }
+
+  function goalAmount() {
+    return state.goal && state.goal.amount > 0 ? state.goal.amount : 0;
+  }
+
+  function renderSaving() {
+    if (!el.savingSlot) return;
+    var mk = viewMonth;
+    var goal = goalAmount();
+    var saved = savedIn(mk);
+    var name = monthName(mk);
+    var head = '<div class="card-head"><h2>هدف الادخار</h2><span class="muted">' + name + '</span></div>';
+    if (!goal) {
+      el.savingSlot.innerHTML = '<section class="card">' + head +
+        '<p class="rp-line">مفيش هدف ادخار لسه. حدد مبلغ شهري وأنا أحسبلك وصلت لكام.</p>' +
+        '<button id="goalSetBtn" class="primary" type="button">حدد هدف الادخار</button></section>';
+      el.savingSlot.hidden = false;
+      return;
+    }
+    var pct = Math.round(saved / goal * 100);
+    var done = saved >= goal;
+    var width = Math.min(100, Math.max(0, pct));
+    var left = Math.max(0, Math.round((goal - saved) * 100) / 100);
+    var dim = daysInMonth(mk);
+    var dEl = daysElapsed(mk);
+    var rest = dim - dEl;
+    var line = done
+      ? ('وصلت للهدف ✓' + (saved > goal ? (' وزوّدت ' + fmt(Math.round(saved - goal)) + ' ج.م.') : ''))
+      : ('فاضل ' + fmt(left) + ' ج.م' + (rest > 0 ? (' و' + rest + ' يوم على آخر الشهر.') : '.'));
+    el.savingSlot.innerHTML = '<section class="card">' + head +
+      '<p class="rp-big">' + fmt(saved) + ' <span class="goal-of">من ' + fmt(goal) + ' ج.م</span></p>' +
+      '<div class="goal-bar"><span class="' + (done ? 'full' : '') + '" style="width:' + width + '%"></span></div>' +
+      '<p class="rp-line">' + pct + '% من الهدف · ' + line + '</p>' +
+      '<p class="hint">بحسب اللي بتسجله في تصنيف 💰 تحويلات/ادخار.</p>' +
+      '<button id="goalEditBtn" class="ghost" type="button">عدّل الهدف</button></section>';
+    el.savingSlot.hidden = false;
   }
 
   function renderRec() {
@@ -613,6 +672,33 @@
         '<p class="rp-line">' + name + ' لسه ما بدأش.</p></section>');
     }
 
+    var goal = goalAmount();
+    if (goal > 0) {
+      var savedNow = savedIn(viewMonth);
+      var dimS = daysInMonth(viewMonth);
+      var dS = daysElapsed(viewMonth);
+      var expected = dimS > 0 ? Math.round(goal * dS / dimS) : 0;
+      var sc = '<section class="card"><div class="card-head"><h2>الادخار</h2>' +
+        '<span class="muted">هدفك ' + fmt(goal) + ' ج.م</span></div>';
+      if (savedNow >= goal) {
+        sc += '<p class="rp-big">' + fmt(savedNow) + ' ج.م</p>' +
+          '<p class="rp-line">هدف ' + name + ' اتغطى كامل ✓ لو كمّلت كده كل شهر يبقى تمام.</p>';
+      } else if (dS === 0) {
+        sc += '<p class="rp-line">' + name + ' لسه ما بدأش، فمفيش حاجة أحسبها.</p>';
+      } else {
+        var gap = Math.round((goal - savedNow) * 100) / 100;
+        sc += '<p class="rp-big">' + fmt(savedNow) + ' ج.م</p>' +
+          '<p class="rp-line">عشان توصل للهدف، المفروض تكون وفّرت <b>' + fmt(expected) + ' ج.م</b> لحد يوم ' +
+          dS + '، وفاضل <b>' + fmt(gap) + ' ج.م</b>.</p>' +
+          '<p class="rp-tip">' + (savedNow >= expected
+            ? 'ماشي في السكة، إنت أحسن من المعدل المطلوب.'
+            : 'إنت ورا المعدل المطلوب بـ ' + fmt(Math.round((expected - savedNow) * 100) / 100) +
+              ' ج.م. سجّل ' + fmt(gap) + ' ج.م في تصنيف تحويلات/ادخار قبل آخر الشهر وتوصل.') + '</p>';
+      }
+      sc += '</section>';
+      cards.push(sc);
+    }
+
     var cmp = '<section class="card"><div class="card-head"><h2>المقارنة</h2></div>' +
       '<p class="rp-big">' + fmt(now.total) + ' ج.م</p>' +
       '<p class="rp-line">مقابل ' + fmt(prev.total) + ' ج.م في ' + monthName(prevKey) + ': ' +
@@ -706,7 +792,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); }
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); }
 
   /* ---------- form ---------- */
 
@@ -1277,6 +1363,40 @@
       renderAll();
       toast(made ? ('اتسجل ' + made + ' مصروف متكرر ✓') : 'اتحفظ التغيير ✓');
     }
+  });
+
+  /* ---------- هدف الادخار ---------- */
+
+  function openGoalSheet() {
+    if (!el.goalSheet) return;
+    el.goalAmount.value = goalAmount() ? String(goalAmount()) : '';
+    if (el.goalClear) el.goalClear.hidden = !goalAmount();
+    el.goalSheet.hidden = false;
+    setTimeout(function () { el.goalAmount.focus(); }, 60);
+  }
+
+  function closeGoalSheet() { if (el.goalSheet) el.goalSheet.hidden = true; }
+
+  if (el.savingSlot) el.savingSlot.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('#goalSetBtn,#goalEditBtn') : null;
+    if (b) openGoalSheet();
+  });
+  if (el.goalCancel) el.goalCancel.addEventListener('click', closeGoalSheet);
+  if (el.goalSave) el.goalSave.addEventListener('click', function () {
+    var amount = parseAmount(el.goalAmount.value);
+    if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', true); el.goalAmount.focus(); return; }
+    state.goal = normalizeGoal({ amount: amount, since: state.goal && state.goal.since ? state.goal.since : todayISO() });
+    persist();
+    closeGoalSheet();
+    renderAll();
+    toast('اتحفظ هدف الادخار ✓');
+  });
+  if (el.goalClear) el.goalClear.addEventListener('click', function () {
+    state.goal = null;
+    persist();
+    closeGoalSheet();
+    renderAll();
+    toast('اتمسح الهدف');
   });
 
   /* ---------- boot ---------- */
