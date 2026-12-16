@@ -1,4 +1,4 @@
-var VERSION = '23';
+var VERSION = '24';
 var CACHE = 'masrofy-v' + VERSION;
 var ASSETS = [
   './',
