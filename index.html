@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 <header class="topbar">
@@ -32,6 +32,7 @@
       <div class="msnav-mid">
         <span id="monthLabel" class="ms-lbl"></span>
         <span class="ms-val"><b id="msTotal">0</b> ج.م · <span id="msCount">0</span> مصروف</span>
+        <span class="ms-val2" id="msLeft" hidden></span>
       </div>
       <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
@@ -125,6 +126,63 @@
       </div>
       <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
       <button id="hardUpdate" class="ghost" type="button">تحديث التطبيق</button>
+    </section>
+  </section>
+
+  <!-- الدخل -->
+  <section class="view" id="view-income" role="tabpanel" aria-label="الدخل" hidden>
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth4" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="incMonthLabel" class="ms-lbl"></span>
+        <span class="ms-val"><b id="incTotal">0</b> ج.م · <span id="incCount">0</span> دخل</span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth4" aria-label="الشهر اللي جاي">&#8250;</button>
+    </div>
+
+    <section class="card add-card">
+      <div class="amount-wrap">
+        <label for="incAmount">المبلغ</label>
+        <div class="amount-row">
+          <input id="incAmount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="مبلغ الدخل بالجنيه">
+          <span class="cur">ج.م</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">نوع الدخل</span>
+        <div class="chips small" id="incChips" role="group" aria-label="نوع الدخل"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="incNote">ملاحظة</label>
+        <input id="incNote" type="text" placeholder="اختياري - مصدر الدخل" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label class="field-lbl" for="incDate">التاريخ</label>
+        <input id="incDate" type="date">
+      </div>
+
+      <button id="incSave" class="primary" type="button">سجّل الدخل</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>الباقي معاك</h2>
+        <span class="muted" id="incMonthLabel2"></span>
+      </div>
+      <p class="rp-big" id="incLeft">-</p>
+      <p class="rp-line" id="incLeftLine">-</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>دخل الشهر</h2>
+        <span class="muted" id="incListCount"></span>
+      </div>
+      <ul id="incList" class="list"></ul>
+      <p class="empty" id="incEmpty" hidden></p>
     </section>
   </section>
 
@@ -223,6 +281,9 @@
   <button class="tab" type="button" data-view="expenses" role="tab" aria-selected="true">
     <span class="ti">💸</span><span class="tl">المصروفات</span>
   </button>
+  <button class="tab" type="button" data-view="income" role="tab" aria-selected="false">
+    <span class="ti">💵</span><span class="tl">الدخل</span>
+  </button>
   <button class="tab" type="button" data-view="gold" role="tab" aria-selected="false">
     <span class="ti">🥇</span><span class="tl">الدهب</span>
   </button>
@@ -284,6 +345,6 @@
   </div>
 </div>
 
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
