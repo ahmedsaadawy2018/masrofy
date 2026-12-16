@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '23';
+  var VERSION = '24';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -17,6 +17,7 @@
     { id: 'other',   name: 'أخرى', short: 'أخرى', em: '📦' }
   ];
   var PAYS = ['كاش', 'فيزا', 'محفظة'];
+  var INCOME_KINDS = ['راتب', 'شغل حر', 'أخرى'];
   var UNITS = ['كيلو', 'قطعة', 'لتر', 'علبة', 'كرتونة'];
 
   var el = {
@@ -66,6 +67,23 @@
     recSave: document.getElementById('recSave'),
     recCancel: document.getElementById('recCancel'),
     savingSlot: document.getElementById('savingSlot'),
+    msLeft: document.getElementById('msLeft'),
+    incMonthLabel: document.getElementById('incMonthLabel'),
+    incMonthLabel2: document.getElementById('incMonthLabel2'),
+    incTotal: document.getElementById('incTotal'),
+    incCount: document.getElementById('incCount'),
+    incListCount: document.getElementById('incListCount'),
+    incAmount: document.getElementById('incAmount'),
+    incNote: document.getElementById('incNote'),
+    incDate: document.getElementById('incDate'),
+    incChips: document.getElementById('incChips'),
+    incSave: document.getElementById('incSave'),
+    incList: document.getElementById('incList'),
+    incEmpty: document.getElementById('incEmpty'),
+    incLeft: document.getElementById('incLeft'),
+    incLeftLine: document.getElementById('incLeftLine'),
+    prevMonth4: document.getElementById('prevMonth4'),
+    nextMonth4: document.getElementById('nextMonth4'),
     limitsSlot: document.getElementById('limitsSlot'),
     limitSheet: document.getElementById('limitSheet'),
     limitAmount: document.getElementById('limitAmount'),
@@ -280,7 +298,7 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (!raw) return { expenses: [], recurring: [], goal: null, limits: {} };
+      if (!raw) return { expenses: [], recurring: [], goal: null, limits: {}, incomes: [] };
       var data = JSON.parse(raw);
       var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
       var out = [];
@@ -294,15 +312,21 @@
         var r = normalizeRec(rawRecs[j]);
         if (r) recs.push(r);
       }
-      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal), limits: normalizeLimits(data && data.limits) };
+      var incs = [];
+      var rawInc = data && Array.isArray(data.incomes) ? data.incomes : [];
+      for (var q = 0; q < rawInc.length; q++) {
+        var ni = normalizeIncome(rawInc[q]);
+        if (ni) incs.push(ni);
+      }
+      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal), limits: normalizeLimits(data && data.limits), incomes: incs };
     } catch (e) {
-      return { expenses: [], recurring: [], goal: null, limits: {} };
+      return { expenses: [], recurring: [], goal: null, limits: {}, incomes: [] };
     }
   }
 
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {} }));
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {}, incomes: state.incomes || [] }));
       return true;
     } catch (e) {
       toast('مش قادر أحفظ على الموبايل', true);
@@ -324,6 +348,20 @@
     var amount = Math.round(parseFloat(raw.amount) * 100) / 100;
     if (!isFinite(amount) || amount <= 0) return null;
     return { amount: amount, since: typeof raw.since === 'string' ? raw.since : todayISO() };
+  }
+
+  function normalizeIncome(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var amount = Math.round(parseFloat(raw.amount) * 100) / 100;
+    if (!isFinite(amount) || amount <= 0) return null;
+    return {
+      id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
+      amount: amount,
+      label: INCOME_KINDS.indexOf(raw.label) >= 0 ? raw.label : INCOME_KINDS[0],
+      note: typeof raw.note === 'string' ? raw.note.slice(0, 120) : '',
+      date: isISO(raw.date) ? raw.date : todayISO(),
+      created: typeof raw.created === 'number' ? raw.created : Date.now()
+    };
   }
 
   function normalizeLimits(raw) {
@@ -400,6 +438,53 @@
     return state.goal && state.goal.amount > 0 ? state.goal.amount : 0;
   }
 
+  function incomeTotal(mk) {
+    var t = 0;
+    var arr = state.incomes || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].date.slice(0, 7) === mk) t += arr[i].amount;
+    }
+    return Math.round(t * 100) / 100;
+  }
+
+  function renderIncome() {
+    var mk = viewMonth;
+    var list = (state.incomes || []).filter(function (x) { return x.date.slice(0, 7) === mk; })
+      .sort(function (x, y) { return x.date < y.date ? 1 : (x.date > y.date ? -1 : 0); });
+    var total = incomeTotal(mk);
+    var spent = monthStats(mk).total;
+    var left = Math.round((total - spent) * 100) / 100;
+    if (el.incMonthLabel) el.incMonthLabel.textContent = monthName(mk);
+    if (el.incMonthLabel2) el.incMonthLabel2.textContent = monthName(mk);
+    if (el.incTotal) el.incTotal.textContent = fmt(total);
+    if (el.incCount) el.incCount.textContent = String(list.length);
+    if (el.incListCount) el.incListCount.textContent = list.length ? (list.length + ' دخل') : '';
+    if (el.incLeft) {
+      el.incLeft.textContent = total > 0 ? (fmt(left) + ' ج.م') : '-';
+      el.incLeft.className = 'rp-big' + (left < 0 ? ' rp-up' : '');
+    }
+    if (el.incLeftLine) {
+      el.incLeftLine.textContent = total > 0
+        ? ('دخلك ' + fmt(total) + ' ج.م، وصرفت ' + fmt(spent) + ' ج.م في ' + monthName(mk) + '.')
+        : ('لسه مفيش دخل مسجل في ' + monthName(mk) + '. سجّله فوق عشان تعرف فاضل معاك كام بعد المصروفات.');
+    }
+    if (el.incEmpty) {
+      el.incEmpty.hidden = list.length > 0;
+      el.incEmpty.textContent = 'مفيش دخل مسجل في ' + monthName(mk) + '. ضيف راتبك أو أي دخل الشهر ده.';
+    }
+    if (el.incList) {
+      el.incList.innerHTML = list.map(function (x) {
+        var sub = [labelDate(x.date), x.note].filter(Boolean).join(' · ');
+        return '<li class="item" data-incid="' + esc(x.id) + '">' +
+          '<span class="em">💵</span>' +
+          '<span><span class="nm">' + esc(x.label) + '</span><br><span class="sub">' + esc(sub) + '</span></span>' +
+          '<span class="amt inc-amt">' + fmt(x.amount) + '</span>' +
+          '<button type="button" class="del" data-incdel="' + esc(x.id) + '" aria-label="حذف">✕</button>' +
+          '</li>';
+      }).join('');
+    }
+  }
+
   function catSpent(mk, cat) {
     var t = 0;
     for (var i = 0; i < state.expenses.length; i++) {
@@ -465,6 +550,9 @@
       '<p class="rp-big">' + fmt(saved) + ' <span class="goal-of">من ' + fmt(goal) + ' ج.م</span></p>' +
       '<div class="goal-bar"><span class="' + (done ? 'full' : '') + '" style="width:' + width + '%"></span></div>' +
       '<p class="rp-line">' + pct + '% من الهدف · ' + line + '</p>' +
+      (incomeTotal(mk) > 0
+        ? ('<p class="rp-line">ده ' + Math.round(saved / incomeTotal(mk) * 100) + '% من دخلك (' + fmt(incomeTotal(mk)) + ' ج.م)، وهدفك ' + Math.round(goal / incomeTotal(mk) * 100) + '% من دخلك.</p>')
+        : '') +
       '<p class="hint">بحسب اللي بتسجله في تصنيف 💰 تحويلات/ادخار.</p>' +
       '<button id="goalEditBtn" class="ghost" type="button">عدّل الهدف</button></section>';
     el.savingSlot.hidden = false;
@@ -523,6 +611,16 @@
     if (el.sumCount2) el.sumCount2.textContent = String(count);
     if (el.msTotal) el.msTotal.textContent = fmt(total);
     if (el.msCount) el.msCount.textContent = String(count);
+    if (el.msLeft) {
+      var incT = incomeTotal(mk);
+      if (incT > 0) {
+        var leftT = Math.round((incT - total) * 100) / 100;
+        el.msLeft.hidden = false;
+        el.msLeft.textContent = (leftT >= 0 ? 'فاضل معاك ' : 'زودت ') + fmt(Math.abs(leftT)) + ' ج.م من دخل ' + fmt(incT);
+      } else {
+        el.msLeft.hidden = true;
+      }
+    }
     el.statTotal.textContent = fmt(total) + ' ج.م';
     el.statCount.textContent = String(count);
 
@@ -711,6 +809,22 @@
     var dim = daysInMonth(viewMonth);
     var cards = [];
 
+    var incM = incomeTotal(viewMonth);
+    var leftM = Math.round((incM - now.total) * 100) / 100;
+    var ic = '<section class="card"><div class="card-head"><h2>الدخل والباقي</h2>' +
+      '<span class="muted">' + name + '</span></div>';
+    if (incM <= 0) {
+      ic += '<p class="rp-line">مسجلتش دخل في ' + name + '. سجّل دخل الشهر من تاب «الدخل» عشان تعرف فاضل معاك كام بعد المصروفات.</p>';
+    } else {
+      ic += '<p class="rp-big' + (leftM < 0 ? ' rp-up' : '') + '">' + fmt(leftM) + ' ج.م</p>' +
+        '<p class="rp-line">دخلك <b>' + fmt(incM) + ' ج.م</b> وصرفت <b>' + fmt(now.total) + ' ج.م</b>، ' +
+        (leftM >= 0
+          ? ('فاضل معاك <b>' + fmt(leftM) + ' ج.م</b> يعني ' + Math.round(leftM / incM * 100) + '% من دخلك.')
+          : ('يعني صرفت أكتر من دخلك بـ <b>' + fmt(Math.abs(leftM)) + ' ج.م</b>.')) + '</p>';
+    }
+    ic += '</section>';
+    cards.push(ic);
+
     if (days > 0 && now.total > 0) {
       var perDay = now.total / days;
       var projected = perDay * dim;
@@ -741,6 +855,9 @@
       } else if (dS === 0) {
         sc += '<p class="rp-line">' + name + ' لسه ما بدأش، فمفيش حاجة أحسبها.</p>';
       } else {
+        if (incomeTotal(viewMonth) > 0) {
+          sc += '<p class="rp-line">وفّرت ' + Math.round(savedNow / incomeTotal(viewMonth) * 100) + '% من دخل الشهر لحد دلوقتي.</p>';
+        }
         var gap = Math.round((goal - savedNow) * 100) / 100;
         sc += '<p class="rp-big">' + fmt(savedNow) + ' ج.م</p>' +
           '<p class="rp-line">عشان توصل للهدف، المفروض تكون وفّرت <b>' + fmt(expected) + ' ج.م</b> لحد يوم ' +
@@ -868,7 +985,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); }
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); }
 
   /* ---------- form ---------- */
 
@@ -1356,7 +1473,7 @@
 
   /* ---------- tabs ---------- */
 
-  var TABS = ['expenses', 'gold', 'fx', 'products', 'summary'];
+  var TABS = ['expenses', 'income', 'gold', 'fx', 'products', 'summary'];
 
   function showTab(name) {
     if (TABS.indexOf(name) < 0) name = 'expenses';
@@ -1544,9 +1661,60 @@
     toast('اتمسح الحد');
   });
 
+  /* ---------- الدخل ---------- */
+
+  var incKind = INCOME_KINDS[0];
+
+  function renderIncChips() {
+    if (!el.incChips) return;
+    el.incChips.innerHTML = INCOME_KINDS.map(function (k) {
+      return '<button type="button" class="chip" data-inckind="' + esc(k) + '" aria-pressed="' +
+        (k === incKind ? 'true' : 'false') + '">' + esc(k) + '</button>';
+    }).join('');
+  }
+
+  if (el.incChips) el.incChips.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-inckind]') : null;
+    if (!b) return;
+    incKind = b.getAttribute('data-inckind');
+    renderIncChips();
+  });
+
+  if (el.incSave) el.incSave.addEventListener('click', function () {
+    var amount = parseAmount(el.incAmount.value);
+    if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', true); el.incAmount.focus(); return; }
+    var date = isISO(el.incDate.value) ? el.incDate.value : todayISO();
+    state.incomes = state.incomes || [];
+    state.incomes.push(normalizeIncome({
+      id: uid(), amount: amount, label: incKind,
+      note: el.incNote.value, date: date, created: Date.now()
+    }));
+    persist();
+    el.incAmount.value = '';
+    el.incNote.value = '';
+    viewMonth = date.slice(0, 7);
+    renderAll();
+    toast('اتسجل دخل ' + fmt(amount) + ' ج.م ✓');
+  });
+
+  if (el.incList) el.incList.addEventListener('click', function (ev) {
+    var del = ev.target.closest ? ev.target.closest('[data-incdel]') : null;
+    if (!del) return;
+    var id = del.getAttribute('data-incdel');
+    state.incomes = (state.incomes || []).filter(function (x) { return x.id !== id; });
+    persist();
+    renderAll();
+    toast('اتحذف الدخل');
+  });
+
+  if (el.prevMonth4) el.prevMonth4.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
+  if (el.nextMonth4) el.nextMonth4.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
+
   /* ---------- boot ---------- */
 
   el.date.value = todayISO();
+  if (el.incDate) el.incDate.value = todayISO();
+  renderIncChips();
   renderChips();
   runRecurring();
   renderAll();
