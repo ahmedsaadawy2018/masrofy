@@ -245,6 +245,12 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
   box-shadow:0 8px 22px rgba(180,83,9,.35);text-align:center;
 }
 .update-bar[hidden]{display:none}
+.goal-of{font-size:14px;font-weight:700;color:var(--muted)}
+.goal-bar{position:relative;height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 10px}
+.goal-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0f766e,#14b8a6);transition:width .35s ease}
+.goal-bar span.full{background:linear-gradient(90deg,#0f766e,#22c55e)}
+#savingSlot .primary{margin-top:10px}
+
 .sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;
   background:rgba(8,30,28,.45);padding:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 .sheet[hidden]{display:none}
@@ -332,5 +338,6 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
   .rp-up{color:#ff9a8c}
   .rp-down{color:#6ee7a8}
   .rp-tip{background:#17302c;color:#8fe0d4}
+  .goal-bar{background:#22302e}
   .srcwarn{color:#e0a252}
 }
