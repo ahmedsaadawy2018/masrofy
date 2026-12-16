@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <header class="topbar">
@@ -208,6 +208,8 @@
       <div class="card-head"><h2>التوزيع على التصنيفات</h2></div>
       <div id="catBreakdown" class="breakdown"></div>
     </section>
+
+    <div id="limitsSlot"></div>
   </section>
 
   <footer class="foot">
@@ -235,6 +237,19 @@
   </button>
 </nav>
 
+<div class="sheet" id="limitSheet" hidden>
+  <div class="sheet-card">
+    <h2 style="margin:0 0 8px">حد التصنيف</h2>
+    <p class="hint" style="margin:0 0 12px;text-align:center">حدد أقصى مبلغ شهري للتصنيف، وأنا أنبهك أول ما تعديه.</p>
+    <span class="field-lbl" style="display:block;margin:0 0 7px">التصنيف</span>
+    <div class="cats" id="limitCats" role="group" aria-label="تصنيف الحد"></div>
+    <label class="field-lbl" for="limitAmount" style="display:block;margin:12px 0 7px">الحد الشهري</label>
+    <input id="limitAmount" type="text" inputmode="decimal" placeholder="0">
+    <button id="limitSave" class="primary" type="button">احفظ الحد</button>
+    <button id="limitClear" class="ghost" type="button" hidden>امسح الحد</button>
+    <button id="limitCancel" class="ghost" type="button">إلغاء</button>
+  </div>
+</div>
 <div class="sheet" id="goalSheet" hidden>
   <div class="sheet-card">
     <h2 style="margin:0 0 8px">هدف الادخار</h2>
@@ -269,6 +284,6 @@
   </div>
 </div>
 
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
