@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '22';
+  var VERSION = '23';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -66,6 +66,13 @@
     recSave: document.getElementById('recSave'),
     recCancel: document.getElementById('recCancel'),
     savingSlot: document.getElementById('savingSlot'),
+    limitsSlot: document.getElementById('limitsSlot'),
+    limitSheet: document.getElementById('limitSheet'),
+    limitAmount: document.getElementById('limitAmount'),
+    limitCats: document.getElementById('limitCats'),
+    limitSave: document.getElementById('limitSave'),
+    limitClear: document.getElementById('limitClear'),
+    limitCancel: document.getElementById('limitCancel'),
     goalSheet: document.getElementById('goalSheet'),
     goalAmount: document.getElementById('goalAmount'),
     goalSave: document.getElementById('goalSave'),
@@ -273,7 +280,7 @@
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (!raw) return { expenses: [], recurring: [], goal: null };
+      if (!raw) return { expenses: [], recurring: [], goal: null, limits: {} };
       var data = JSON.parse(raw);
       var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
       var out = [];
@@ -287,15 +294,15 @@
         var r = normalizeRec(rawRecs[j]);
         if (r) recs.push(r);
       }
-      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal) };
+      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal), limits: normalizeLimits(data && data.limits) };
     } catch (e) {
-      return { expenses: [], recurring: [], goal: null };
+      return { expenses: [], recurring: [], goal: null, limits: {} };
     }
   }
 
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null }));
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {} }));
       return true;
     } catch (e) {
       toast('مش قادر أحفظ على الموبايل', true);
@@ -317,6 +324,17 @@
     var amount = Math.round(parseFloat(raw.amount) * 100) / 100;
     if (!isFinite(amount) || amount <= 0) return null;
     return { amount: amount, since: typeof raw.since === 'string' ? raw.since : todayISO() };
+  }
+
+  function normalizeLimits(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) {
+      if (!catById(k) || catById(k).id !== k) return;
+      var v = Math.round(parseFloat(raw[k]) * 100) / 100;
+      if (isFinite(v) && v > 0) out[k] = v;
+    });
+    return out;
   }
 
   function normalizeRec(raw) {
@@ -380,6 +398,43 @@
 
   function goalAmount() {
     return state.goal && state.goal.amount > 0 ? state.goal.amount : 0;
+  }
+
+  function catSpent(mk, cat) {
+    var t = 0;
+    for (var i = 0; i < state.expenses.length; i++) {
+      var e = state.expenses[i];
+      if (e.cat === cat && monthOf(e) === mk) t += e.amount;
+    }
+    return Math.round(t * 100) / 100;
+  }
+
+  function renderLimits() {
+    if (!el.limitsSlot) return;
+    var mk = viewMonth;
+    var lim = state.limits || {};
+    var ids = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catById(k).id === k; });
+    var head = '<div class="card-head"><h2>حدود التصنيفات</h2><span class="muted">' + monthName(mk) + '</span></div>';
+    var body = '';
+    if (!ids.length) {
+      body = '<p class="rp-line">مفيش حدود لسه. حدد حد شهري لأي تصنيف وأنا أنبهك أول ما تعديه.</p>';
+    } else {
+      ids.forEach(function (id) {
+        var c = catById(id);
+        var spent = catSpent(mk, id);
+        var over = spent > lim[id];
+        var pct = Math.min(100, Math.round(spent / lim[id] * 100));
+        body += '<div class="lim-row' + (over ? ' over' : '') + '" data-limcat="' + id + '">' +
+          '<div class="lim-top"><span>' + c.em + ' ' + esc(c.short || c.name) + '</span>' +
+          '<span class="lim-num">' + fmt(spent) + ' من ' + fmt(lim[id]) + ' ج.م</span></div>' +
+          '<div class="lim-bar"><span style="width:' + pct + '%"></span></div>' +
+          (over ? '<div class="lim-over">عدّيت الحد بـ ' + fmt(Math.round((spent - lim[id]) * 100) / 100) + ' ج.م</div>' : '') +
+          '</div>';
+      });
+    }
+    el.limitsSlot.innerHTML = '<section class="card">' + head + body +
+      '<button id="limitAddBtn" class="primary" type="button">حدد حد لتصنيف</button></section>';
+    el.limitsSlot.hidden = false;
   }
 
   function renderSaving() {
@@ -699,6 +754,27 @@
       cards.push(sc);
     }
 
+    var lim = state.limits || {};
+    var limIds = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catById(k).id === k; });
+    if (limIds.length) {
+      var overRows = limIds.map(function (id) {
+        return { id: id, over: catSpent(viewMonth, id) - lim[id] };
+      }).filter(function (r) { return r.over > 0.5; }).sort(function (x, y) { return y.over - x.over; });
+      var lc = '<section class="card"><div class="card-head"><h2>الحدود</h2><span class="muted">' + name + '</span></div>';
+      if (!overRows.length) {
+        lc += '<p class="rp-line">مفيش تصنيف عدّى حده في ' + name + '. ماشي في السليم.</p>';
+      } else {
+        lc += overRows.map(function (r) {
+          var c = catById(r.id);
+          return '<div class="rp-cat"><span>' + c.em + ' ' + esc(c.short || c.name) + '</span>' +
+            '<span class="lim-bad">عدّيت بـ ' + fmt(r.over) + ' ج.م</span></div>';
+        }).join('');
+        lc += '<p class="rp-tip">أول ما تعدّي حد تصنيف، أنا بنبهك في نفس اللحظة اللي بتسجل فيها.</p>';
+      }
+      lc += '</section>';
+      cards.push(lc);
+    }
+
     var cmp = '<section class="card"><div class="card-head"><h2>المقارنة</h2></div>' +
       '<p class="rp-big">' + fmt(now.total) + ' ج.م</p>' +
       '<p class="rp-line">مقابل ' + fmt(prev.total) + ' ج.م في ' + monthName(prevKey) + ': ' +
@@ -792,7 +868,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); }
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); }
 
   /* ---------- form ---------- */
 
@@ -885,6 +961,14 @@
     resetForm(true);
     viewMonth = savedMonth;
     renderAll();
+    var lim = (state.limits || {})[selectedCat];
+    var spentNow = catSpent(savedMonth, selectedCat);
+    var crossed = lim && spentNow > lim && (spentNow - amount) <= lim;
+    if (crossed) {
+      var cc = catById(selectedCat);
+      toast('⚠️ عدّيت حد ' + (cc.short || cc.name) + ': ' + fmt(spentNow) + ' من ' + fmt(lim) + ' ج.م', true);
+      return;
+    }
     toast(savedMonth === thisMonth()
       ? ('تم تسجيل ' + fmt(amount) + ' ج.م ✓')
       : ('تم تسجيل ' + fmt(amount) + ' ج.م في ' + monthName(savedMonth) + ' ✓'));
@@ -1397,6 +1481,67 @@
     closeGoalSheet();
     renderAll();
     toast('اتمسح الهدف');
+  });
+
+  /* ---------- حدود التصنيفات ---------- */
+
+  var limitCat = 'food';
+
+  function renderLimitCats() {
+    if (!el.limitCats) return;
+    el.limitCats.innerHTML = CATS.map(function (c) {
+      return '<button type="button" class="cat" data-limcatpick="' + c.id + '" aria-pressed="' +
+        (c.id === limitCat ? 'true' : 'false') + '" aria-label="' + esc(c.name) + '">' +
+        '<span class="em">' + c.em + '</span>' + esc(c.short || c.name) + '</button>';
+    }).join('');
+  }
+
+  function openLimitSheet(catId) {
+    if (!el.limitSheet) return;
+    var lim = state.limits || {};
+    limitCat = (catId && catById(catId).id === catId) ? catId : (Object.keys(lim)[0] || 'food');
+    el.limitAmount.value = lim[limitCat] ? String(lim[limitCat]) : '';
+    if (el.limitClear) el.limitClear.hidden = !lim[limitCat];
+    renderLimitCats();
+    el.limitSheet.hidden = false;
+    setTimeout(function () { el.limitAmount.focus(); }, 60);
+  }
+
+  function closeLimitSheet() { if (el.limitSheet) el.limitSheet.hidden = true; }
+
+  if (el.limitsSlot) el.limitsSlot.addEventListener('click', function (ev) {
+    var add = ev.target.closest ? ev.target.closest('#limitAddBtn') : null;
+    if (add) { openLimitSheet(''); return; }
+    var row = ev.target.closest ? ev.target.closest('[data-limcat]') : null;
+    if (row) openLimitSheet(row.getAttribute('data-limcat'));
+  });
+  if (el.limitCancel) el.limitCancel.addEventListener('click', closeLimitSheet);
+  if (el.limitCats) el.limitCats.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-limcatpick]') : null;
+    if (!b) return;
+    limitCat = b.getAttribute('data-limcatpick');
+    var lim = state.limits || {};
+    el.limitAmount.value = lim[limitCat] ? String(lim[limitCat]) : '';
+    if (el.limitClear) el.limitClear.hidden = !lim[limitCat];
+    renderLimitCats();
+  });
+  if (el.limitSave) el.limitSave.addEventListener('click', function () {
+    var amount = parseAmount(el.limitAmount.value);
+    if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', true); el.limitAmount.focus(); return; }
+    state.limits = state.limits || {};
+    state.limits[limitCat] = Math.round(amount * 100) / 100;
+    persist();
+    closeLimitSheet();
+    renderAll();
+    var c = catById(limitCat);
+    toast('اتحفظ حد ' + (c.short || c.name) + ' ✓');
+  });
+  if (el.limitClear) el.limitClear.addEventListener('click', function () {
+    if (state.limits) delete state.limits[limitCat];
+    persist();
+    closeLimitSheet();
+    renderAll();
+    toast('اتمسح الحد');
   });
 
   /* ---------- boot ---------- */
