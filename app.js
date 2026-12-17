@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '29';
+  var VERSION = '30';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -89,6 +89,8 @@
     carAvg: document.getElementById('carAvg'),
     carCpk: document.getElementById('carCpk'),
     carDue: document.getElementById('carDue'),
+    carAvgNote: document.getElementById('carAvgNote'),
+    cfFull: document.getElementById('cfFull'),
     carOdo: document.getElementById('carOdo'),
     carKmMonth: document.getElementById('carKmMonth'),
     cfDate: document.getElementById('cfDate'),
@@ -398,6 +400,7 @@
       out.fills.push({
         id: typeof f.id === 'string' && f.id ? f.id : uid(),
         date: isISO(f.date) ? f.date : todayISO(),
+        full: f.full !== false,
         litres: litres,
         ppl: Math.round((parseFloat(f.ppl) || (total / litres)) * 100) / 100,
         total: total,
@@ -440,17 +443,6 @@
     return state.car;
   }
 
-  function seedCarOdo() {
-    if (state.carSeeded) return;
-    var c = carOf();
-    var hasAny = c.fills.length || c.services.length || c.readings.length;
-    if (!hasAny) {
-      c.readings.push({ id: uid(), date: todayISO(), odo: 216000 });
-    }
-    state.carSeeded = true;
-    persist();
-  }
-
   function carPoints() {
     var pts = [];
     carOf().fills.forEach(function (x) { if (x.odo > 0) pts.push({ date: x.date, odo: x.odo }); });
@@ -480,18 +472,44 @@
     return max;
   }
 
+  function carFullFills() {
+    return carFills().filter(function (x) { return x.full !== false; });
+  }
+
   function carStats() {
     var f = carFills();
-    var litres = 0, dist = 0, cost = 0;
-    for (var i = 1; i < f.length; i++) {
-      var d = f[i].odo - f[i - 1].odo;
-      if (d > 0 && f[i].odo > 0) { dist += d; litres += f[i].litres; cost += f[i].total; }
-    }
+    var fulls = f.filter(function (x) { return x.full !== false; });
+    if (fulls.length < 2) return { avg: null, cpk: null, dist: 0, from: 0, to: 0 };
+    var a1 = fulls[0], b1 = fulls[fulls.length - 1];
+    var litres = 0, cost = 0;
+    f.forEach(function (x) {
+      if (x.odo > a1.odo && x.odo <= b1.odo) { litres += x.litres; cost += x.total; }
+    });
+    var dist = b1.odo - a1.odo;
+    if (!(dist > 0)) return { avg: null, cpk: null, dist: 0, from: a1.odo, to: b1.odo };
     return {
-      avg: dist > 0 ? Math.round(litres / dist * 100 * 10) / 10 : null,
-      cpk: dist > 0 ? Math.round(cost / dist * 100) / 100 : null,
-      dist: dist
+      avg: Math.round(litres / dist * 100 * 10) / 10,
+      cpk: Math.round(cost / dist * 100) / 100,
+      dist: dist, from: a1.odo, to: b1.odo
     };
+  }
+
+  function fillConsumption(fill) {
+    if (fill.full === false) return { text: 'تفويلة جزئية', ok: false };
+    var f = carFills();
+    var idx = -1;
+    for (var i = 0; i < f.length; i++) if (f[i].id === fill.id) idx = i;
+    if (idx < 0) return { text: '—', ok: false };
+    var prev = null;
+    for (var j = idx - 1; j >= 0; j--) { if (f[j].full !== false) { prev = f[j]; break; } }
+    if (!prev) return { text: '—', ok: false };
+    var dist = fill.odo - prev.odo;
+    if (!(dist > 0)) return { text: '—', ok: false };
+    var litres = 0;
+    for (var k = 0; k < f.length; k++) {
+      if (f[k].odo > prev.odo && f[k].odo <= fill.odo) litres += f[k].litres;
+    }
+    return { text: Math.round(litres / dist * 100 * 10) / 10 + ' لتر/100كم', ok: true };
   }
 
   function carNextDue() {
@@ -546,6 +564,13 @@
     if (el.carCpk) el.carCpk.textContent = st.cpk === null ? 'محتاج قراءتين' : (fmt(st.cpk) + ' ج.م/كم');
     if (el.carOdo) el.carOdo.textContent = odo > 0 ? (fmt(odo) + ' كم') : '-';
     if (el.carKmMonth) el.carKmMonth.textContent = km === null ? '-' : (fmt(km) + ' كم');
+    if (el.carAvgNote) {
+      if (st.avg === null) {
+        el.carAvgNote.textContent = 'الاستهلاك وتكلفة الكيلو بيتحسبوا بين تفويلتين كاملتين، فمحتاج تفويلة كاملة تانية.';
+      } else {
+        el.carAvgNote.textContent = 'الاستهلاك وتكلفة الكيلو بين آخر تفويلتين كاملتين (' + fmt(st.from) + ' → ' + fmt(st.to) + ' كم = ' + fmt(st.dist) + ' كم).';
+      }
+    }
     if (el.carDue) {
       if (!due) el.carDue.textContent = 'مفيش صيانة محددة';
       else if (due.type === 'km') el.carDue.textContent = due.what + ' عند ' + fmt(due.km) + ' كم (فاضل ' + fmt(due.rem) + ')';
@@ -577,12 +602,7 @@
     if (el.carFillList) {
       var sortedAsc = carFills();
       el.carFillList.innerHTML = f.map(function (x) {
-        var idx = sortedAsc.indexOf(x);
-        var cons = '—';
-        if (idx > 0) {
-          var d = x.odo - sortedAsc[idx - 1].odo;
-          if (d > 0 && x.odo > 0) cons = Math.round(x.litres / d * 100 * 10) / 10 + ' لتر/100كم';
-        }
+        var cons = fillConsumption(x).text;
         var sub = [labelDate(x.date), fmt(x.litres) + ' لتر', fmt(x.ppl) + ' ج/لتر'].join(' · ');
         return '<li class="item">' +
           '<span class="em">⛽</span>' +
@@ -2001,6 +2021,22 @@
 
   /* ---------- العربية ---------- */
 
+  var fillFull = true;
+
+  function renderFullChips() {
+    if (!el.cfFull) return;
+    el.cfFull.innerHTML = [{ v: '1', t: 'كاملة' }, { v: '0', t: 'جزئية' }].map(function (o) {
+      var on = (o.v === '1') === fillFull;
+      return '<button type="button" class="chip" data-full="' + o.v + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + o.t + '</button>';
+    }).join('');
+  }
+  if (el.cfFull) el.cfFull.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-full]') : null;
+    if (!b) return;
+    fillFull = b.getAttribute('data-full') === '1';
+    renderFullChips();
+  });
+
   function cfCalc() {
     var l = parseAmount(el.cfLitres.value);
     var p = parseAmount(el.cfPpl.value);
@@ -2023,7 +2059,7 @@
     if (!total || total <= 0) { toast('اكتب المبلغ المدفوع', true); el.cfTotal.focus(); return; }
     if (!odo || odo <= 0) { toast('اكتب قراءة العداد', true); el.cfOdo.focus(); return; }
     var date = isISO(el.cfDate.value) ? el.cfDate.value : todayISO();
-    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: Math.round(odo) };
+    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: Math.round(odo), full: fillFull };
     carOf().fills.push(rec);
     addCarExpense('benzine', total, date, 'تفويلة ' + fmt(litres) + ' لتر', rec.id);
     persist();
@@ -2108,9 +2144,9 @@
   if (el.incDate) el.incDate.value = todayISO();
   if (el.cfDate) el.cfDate.value = todayISO();
   if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
-  seedCarOdo();
   if (el.csDate) el.csDate.value = todayISO();
   if (el.crDate) el.crDate.value = todayISO();
+  renderFullChips();
   renderIncChips();
   renderChips();
   runRecurring();
