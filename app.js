@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '27';
+  var VERSION = '28';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -429,7 +429,7 @@
     });
   }
 
-  var FUEL_PRICE_DEFAULT = 24.25;
+  var FUEL_PRICE_DEFAULT = 24.5;
 
   function lastFuelPrice() {
     var f = carOf().fills.slice().sort(function (x, y) {
