@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '26';
+  var VERSION = '27';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -429,6 +429,15 @@
     });
   }
 
+  var FUEL_PRICE_DEFAULT = 24.25;
+
+  function lastFuelPrice() {
+    var f = carOf().fills.slice().sort(function (x, y) {
+      return (x.date < y.date ? 1 : (x.date > y.date ? -1 : 0)) || (y.odo - x.odo);
+    });
+    return f.length && f[0].ppl > 0 ? f[0].ppl : FUEL_PRICE_DEFAULT;
+  }
+
   function carLatestOdo() {
     var max = 0;
     carOf().fills.forEach(function (x) { if (x.odo > max) max = x.odo; });
@@ -507,6 +516,8 @@
       else if (due.type === 'km') el.carDue.textContent = due.what + ' عند ' + fmt(due.km) + ' كم (فاضل ' + fmt(due.rem) + ')';
       else el.carDue.textContent = due.what + ' في ' + labelDate(due.date);
     }
+
+    if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(lastFuelPrice());
 
     var f = carFills().slice().reverse();
     if (el.carFillEmpty) {
@@ -1966,7 +1977,8 @@
     carOf().fills.push(rec);
     addCarExpense('benzine', total, date, 'تفويلة ' + fmt(litres) + ' لتر', rec.id);
     persist();
-    el.cfLitres.value = ''; el.cfPpl.value = ''; el.cfTotal.value = ''; el.cfOdo.value = '';
+    el.cfLitres.value = ''; el.cfTotal.value = ''; el.cfOdo.value = '';
+    el.cfPpl.value = String(rec.ppl);
     delete el.cfTotal.dataset.touched;
     viewMonth = date.slice(0, 7);
     renderAll();
@@ -2001,6 +2013,7 @@
     var id = b.getAttribute('data-carfdel');
     carOf().fills = carOf().fills.filter(function (x) { return x.id !== id; });
     dropCarExpense(id);
+    if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
     persist();
     renderAll();
     toast('اتحذفت التفويلة');
@@ -2023,6 +2036,7 @@
   el.date.value = todayISO();
   if (el.incDate) el.incDate.value = todayISO();
   if (el.cfDate) el.cfDate.value = todayISO();
+  if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
   if (el.csDate) el.csDate.value = todayISO();
   renderIncChips();
   renderChips();
