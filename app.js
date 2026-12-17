@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '31';
+  var VERSION = '32';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -547,8 +547,8 @@
     if (el.carMonthLabel) el.carMonthLabel.textContent = monthName(mk);
     if (el.carSpend) el.carSpend.textContent = fmt(spend.total);
     if (el.carCount) el.carCount.textContent = String(spend.count);
-    if (el.carAvg) el.carAvg.textContent = st.avg === null ? 'محتاج تفويلتين' : (st.avg + ' لتر/100كم');
-    if (el.carCpk) el.carCpk.textContent = st.cpk === null ? 'محتاج قراءتين' : (fmt(st.cpk) + ' ج.م/كم');
+    if (el.carAvg) el.carAvg.textContent = st.avg === null ? 'محتاج كيلومترات' : (st.avg + ' لتر/100كم');
+    if (el.carCpk) el.carCpk.textContent = st.cpk === null ? 'محتاج كيلومترات' : (fmt(st.cpk) + ' ج.م/كم');
     if (el.carOdo) el.carOdo.textContent = odo > 0 ? (fmt(odo) + ' كم') : '-';
     if (el.carKmMonth) el.carKmMonth.textContent = km === null ? '-' : (fmt(km) + ' كم');
     if (el.carAvgNote) {
