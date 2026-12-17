@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '28';
+  var VERSION = '29';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -97,6 +97,11 @@
     cfTotal: document.getElementById('cfTotal'),
     cfOdo: document.getElementById('cfOdo'),
     cfSave: document.getElementById('cfSave'),
+    crOdo: document.getElementById('crOdo'),
+    crDate: document.getElementById('crDate'),
+    crSave: document.getElementById('crSave'),
+    carReadList: document.getElementById('carReadList'),
+    carReadEmpty: document.getElementById('carReadEmpty'),
     csDate: document.getElementById('csDate'),
     csWhat: document.getElementById('csWhat'),
     csCost: document.getElementById('csCost'),
@@ -348,7 +353,8 @@
         if (ni) incs.push(ni);
       }
       var car = normalizeCar(data && data.car);
-      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal), limits: normalizeLimits(data && data.limits), incomes: incs, car: car };
+      var carSeeded = !!(data && data.carSeeded);
+      return { expenses: out, recurring: recs, goal: normalizeGoal(data && data.goal), limits: normalizeLimits(data && data.limits), incomes: incs, car: car, carSeeded: carSeeded };
     } catch (e) {
       return { expenses: [], recurring: [], goal: null, limits: {}, incomes: [], car: { fills: [], services: [] } };
     }
@@ -356,7 +362,7 @@
 
   function persist() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {}, incomes: state.incomes || [], car: state.car || { fills: [], services: [] } }));
+      localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {}, incomes: state.incomes || [], car: state.car || { fills: [], services: [], readings: [] }, carSeeded: !!state.carSeeded }));
       return true;
     } catch (e) {
       toast('مش قادر أحفظ على الموبايل', true);
@@ -381,7 +387,7 @@
   }
 
   function normalizeCar(raw) {
-    var out = { fills: [], services: [] };
+    var out = { fills: [], services: [], readings: [] };
     if (!raw || typeof raw !== 'object') return out;
     (Array.isArray(raw.fills) ? raw.fills : []).forEach(function (f) {
       if (!f || typeof f !== 'object') return;
@@ -415,12 +421,42 @@
         dueDate: isISO(s.dueDate) ? s.dueDate : ''
       });
     });
+    (Array.isArray(raw.readings) ? raw.readings : []).forEach(function (r) {
+      if (!r || typeof r !== 'object') return;
+      var odo3 = parseFloat(r.odo);
+      if (!isFinite(odo3) || odo3 <= 0) return;
+      out.readings.push({
+        id: typeof r.id === 'string' && r.id ? r.id : uid(),
+        date: isISO(r.date) ? r.date : todayISO(),
+        odo: Math.round(odo3)
+      });
+    });
     return out;
   }
 
   function carOf() {
-    if (!state.car) state.car = { fills: [], services: [] };
+    if (!state.car) state.car = { fills: [], services: [], readings: [] };
+    if (!Array.isArray(state.car.readings)) state.car.readings = [];
     return state.car;
+  }
+
+  function seedCarOdo() {
+    if (state.carSeeded) return;
+    var c = carOf();
+    var hasAny = c.fills.length || c.services.length || c.readings.length;
+    if (!hasAny) {
+      c.readings.push({ id: uid(), date: todayISO(), odo: 216000 });
+    }
+    state.carSeeded = true;
+    persist();
+  }
+
+  function carPoints() {
+    var pts = [];
+    carOf().fills.forEach(function (x) { if (x.odo > 0) pts.push({ date: x.date, odo: x.odo }); });
+    carOf().services.forEach(function (x) { if (x.odo > 0) pts.push({ date: x.date, odo: x.odo }); });
+    carOf().readings.forEach(function (x) { if (x.odo > 0) pts.push({ date: x.date, odo: x.odo }); });
+    return pts.sort(function (p, q) { return (p.date < q.date ? -1 : (p.date > q.date ? 1 : 0)) || (p.odo - q.odo); });
   }
 
   function carFills() {
@@ -440,8 +476,7 @@
 
   function carLatestOdo() {
     var max = 0;
-    carOf().fills.forEach(function (x) { if (x.odo > max) max = x.odo; });
-    carOf().services.forEach(function (x) { if (x.odo > max) max = x.odo; });
+    carPoints().forEach(function (p) { if (p.odo > max) max = p.odo; });
     return max;
   }
 
@@ -479,14 +514,14 @@
   }
 
   function carKmInMonth(mk) {
-    var f = carFills();
+    var pts = carPoints();
     var lastIn = 0, before = 0;
-    f.forEach(function (x) {
+    pts.forEach(function (x) {
       var m = x.date.slice(0, 7);
       if (m < mk && x.odo > before) before = x.odo;
       if (m === mk && x.odo > lastIn) lastIn = x.odo;
     });
-    if (!lastIn || !before) return null;
+    if (!lastIn || !before || lastIn <= before) return null;
     return lastIn - before;
   }
 
@@ -520,6 +555,21 @@
     if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(lastFuelPrice());
 
     var f = carFills().slice().reverse();
+    var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+    if (el.carReadEmpty) {
+      el.carReadEmpty.hidden = rd2.length > 0;
+      el.carReadEmpty.textContent = 'مفيش قراءات عدّاد لوحدها. سجّل قراءة عشان أعرف مشيت كام حتى لو مفوّلتش.';
+    }
+    if (el.carReadList) {
+      el.carReadList.innerHTML = rd2.map(function (x) {
+        return '<li class="item">' +
+          '<span class="em">🧭</span>' +
+          '<span><span class="nm">' + fmt(x.odo) + ' كم</span><br><span class="sub">' + esc(labelDate(x.date)) + '</span></span>' +
+          '<button type="button" class="del" data-carrdel="' + esc(x.id) + '" aria-label="حذف">✕</button>' +
+          '</li>';
+      }).join('');
+    }
+
     if (el.carFillEmpty) {
       el.carFillEmpty.hidden = f.length > 0;
       el.carFillEmpty.textContent = 'مفيش تفويلات مسجلة. سجّل أول تفويلة من فوق عشان أحسبلك الاستهلاك.';
@@ -2028,6 +2078,27 @@
     renderAll();
     toast('اتحذفت الصيانة');
   });
+  if (el.crSave) el.crSave.addEventListener('click', function () {
+    var odo = parseAmount(el.crOdo.value);
+    if (!odo || odo <= 0) { toast('اكتب قراءة العداد', true); el.crOdo.focus(); return; }
+    var date = isISO(el.crDate.value) ? el.crDate.value : todayISO();
+    carOf().readings.push({ id: uid(), date: date, odo: Math.round(odo) });
+    persist();
+    el.crOdo.value = '';
+    viewMonth = date.slice(0, 7);
+    renderAll();
+    toast('اتسجلت قراءة العداد ✓');
+  });
+  if (el.carReadList) el.carReadList.addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-carrdel]') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-carrdel');
+    carOf().readings = carOf().readings.filter(function (x) { return x.id !== id; });
+    persist();
+    renderAll();
+    toast('اتحذفت القراءة');
+  });
+
   if (el.prevMonth5) el.prevMonth5.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
   if (el.nextMonth5) el.nextMonth5.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
 
@@ -2037,7 +2108,9 @@
   if (el.incDate) el.incDate.value = todayISO();
   if (el.cfDate) el.cfDate.value = todayISO();
   if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
+  seedCarOdo();
   if (el.csDate) el.csDate.value = todayISO();
+  if (el.crDate) el.crDate.value = todayISO();
   renderIncChips();
   renderChips();
   runRecurring();
