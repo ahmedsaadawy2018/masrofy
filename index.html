@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=32">
+<link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
 <header class="topbar">
@@ -212,16 +212,16 @@
     <section class="card add-card">
       <div class="card-head"><h2>تفويلة بنزين</h2></div>
       <div class="field">
-        <label class="field-lbl" for="cfLitres">اللترات</label>
-        <input id="cfLitres" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+        <label class="field-lbl" for="cfTotal">الإجمالي المدفوع</label>
+        <input id="cfTotal" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="cfPpl">سعر اللتر</label>
         <input id="cfPpl" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
       </div>
       <div class="field">
-        <label class="field-lbl" for="cfTotal">الإجمالي المدفوع</label>
-        <input id="cfTotal" type="text" inputmode="decimal" placeholder="بيتحسب لوحده" autocomplete="off">
+        <label class="field-lbl" for="cfLitres">اللترات (بتتحسب لوحدها - عدّلها لو البمب قال رقم تاني)</label>
+        <input id="cfLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="cfKm">مشيت كام كم من آخر تفويلة</label>
@@ -461,6 +461,6 @@
   </div>
 </div>
 
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
