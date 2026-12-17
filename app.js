@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '32';
+  var VERSION = '33';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -563,6 +563,7 @@
     }
 
     if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(lastFuelPrice());
+    if (el.cfLitres && !el.cfLitres.dataset.touched) el.cfLitres.value = '';
 
     var f = carFills().slice().reverse();
     var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
@@ -2009,34 +2010,36 @@
 
   /* ---------- العربية ---------- */
 
-  function cfCalc() {
-    var l = parseAmount(el.cfLitres.value);
+  function cfCalcLitres() {
+    var t = parseAmount(el.cfTotal.value);
     var p = parseAmount(el.cfPpl.value);
-    if (l > 0 && p > 0 && el.cfTotal) {
-      var t = Math.round(l * p * 100) / 100;
-      if (!el.cfTotal.dataset.touched) el.cfTotal.value = String(t);
+    if (t > 0 && p > 0 && el.cfLitres && !el.cfLitres.dataset.touched) {
+      el.cfLitres.value = String(Math.round(t / p * 100) / 100);
     }
   }
-  if (el.cfLitres) el.cfLitres.addEventListener('input', cfCalc);
-  if (el.cfPpl) el.cfPpl.addEventListener('input', cfCalc);
-  if (el.cfTotal) el.cfTotal.addEventListener('input', function () { el.cfTotal.dataset.touched = '1'; });
+  if (el.cfTotal) el.cfTotal.addEventListener('input', cfCalcLitres);
+  if (el.cfPpl) el.cfPpl.addEventListener('input', cfCalcLitres);
+  if (el.cfLitres) el.cfLitres.addEventListener('input', function () { el.cfLitres.dataset.touched = '1'; });
 
   if (el.cfSave) el.cfSave.addEventListener('click', function () {
-    var litres = parseAmount(el.cfLitres.value);
+    var total = parseAmount(el.cfTotal.value);
     var ppl = parseAmount(el.cfPpl.value);
-    var total = parseAmount(el.cfTotal.value) || Math.round(litres * ppl * 100) / 100;
+    var litresTyped = parseAmount(el.cfLitres.value);
+    var litres = (el.cfLitres.dataset.touched && litresTyped > 0) ? litresTyped : (total / ppl);
+    litres = Math.round(litres * 10000) / 10000;
     var odo = parseAmount(el.cfOdo.value);
     var km = parseAmount(el.cfKm ? el.cfKm.value : '');
-    if (!litres || litres <= 0) { toast('اكتب عدد اللترات', true); el.cfLitres.focus(); return; }
-    if (!ppl || ppl <= 0) { toast('اكتب سعر اللتر', true); el.cfPpl.focus(); return; }
     if (!total || total <= 0) { toast('اكتب المبلغ المدفوع', true); el.cfTotal.focus(); return; }
+    if (!ppl || ppl <= 0) { toast('اكتب سعر اللتر', true); el.cfPpl.focus(); return; }
+    if (!litres || litres <= 0) { toast('اكتب عدد اللترات', true); el.cfLitres.focus(); return; }
     var date = isISO(el.cfDate.value) ? el.cfDate.value : todayISO();
     var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total,
       km: km > 0 ? Math.round(km) : 0, odo: odo > 0 ? Math.round(odo) : 0 };
     carOf().fills.push(rec);
     addCarExpense('benzine', total, date, 'تفويلة ' + fmt(litres) + ' لتر', rec.id);
     persist();
-    el.cfLitres.value = ''; el.cfTotal.value = ''; el.cfOdo.value = '';
+    el.cfTotal.value = ''; el.cfLitres.value = ''; el.cfOdo.value = '';
+    delete el.cfLitres.dataset.touched;
     if (el.cfKm) el.cfKm.value = '';
     el.cfPpl.value = String(rec.ppl);
     delete el.cfTotal.dataset.touched;
