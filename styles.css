@@ -245,6 +245,10 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
   box-shadow:0 8px 22px rgba(180,83,9,.35);text-align:center;
 }
 .update-bar[hidden]{display:none}
+.car-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.car-stats .stat strong{font-size:15px}
+.tabbar .tab{font-size:9.5px;padding:5px 0;gap:2px}
+.tabbar .ti{font-size:15px;line-height:1.1}
 .ms-val2{display:block;font-size:12px;font-weight:800;color:var(--brand-dark);margin-top:2px}
 .inc-amt{color:var(--brand-dark);font-weight:800}
 .tabbar .tab{font-size:10.5px;padding:5px 1px;gap:2px}
