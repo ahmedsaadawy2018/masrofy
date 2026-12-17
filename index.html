@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
 <header class="topbar">
@@ -186,6 +186,95 @@
     </section>
   </section>
 
+  <!-- العربية -->
+  <section class="view" id="view-car" role="tabpanel" aria-label="العربية" hidden>
+    <div class="month-strip msnav">
+      <button type="button" class="msnav-btn" id="prevMonth5" aria-label="الشهر اللي فات">&#8249;</button>
+      <div class="msnav-mid">
+        <span id="carMonthLabel" class="ms-lbl"></span>
+        <span class="ms-val"><b id="carSpend">0</b> ج.م · <span id="carCount">0</span> حركة</span>
+      </div>
+      <button type="button" class="msnav-btn" id="nextMonth5" aria-label="الشهر اللي جاي">&#8250;</button>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h2>ملخص العربية</h2><span class="muted">العداد</span></div>
+      <div class="car-stats">
+        <div class="stat"><span class="stat-lbl">آخر قراءة</span><strong id="carOdo">-</strong></div>
+        <div class="stat"><span class="stat-lbl">مشيت الشهر ده</span><strong id="carKmMonth">-</strong></div>
+        <div class="stat"><span class="stat-lbl">متوسط الاستهلاك</span><strong id="carAvg" class="small">-</strong></div>
+        <div class="stat"><span class="stat-lbl">تكلفة الكيلو</span><strong id="carCpk" class="small">-</strong></div>
+      </div>
+      <p class="rp-line" style="margin-top:10px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
+    </section>
+
+    <section class="card add-card">
+      <div class="card-head"><h2>تفويلة بنزين</h2></div>
+      <div class="field">
+        <label class="field-lbl" for="cfLitres">اللترات</label>
+        <input id="cfLitres" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="cfPpl">سعر اللتر</label>
+        <input id="cfPpl" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="cfTotal">الإجمالي المدفوع</label>
+        <input id="cfTotal" type="text" inputmode="decimal" placeholder="بيتحسب لوحده" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="cfOdo">قراءة العداد (كم)</label>
+        <input id="cfOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="cfDate">التاريخ</label>
+        <input id="cfDate" type="date">
+      </div>
+      <button id="cfSave" class="primary" type="button">سجّل التفويلة</button>
+    </section>
+
+    <section class="card add-card">
+      <div class="card-head"><h2>صيانة</h2></div>
+      <div class="field">
+        <label class="field-lbl" for="csWhat">عملت إيه</label>
+        <input id="csWhat" type="text" placeholder="تغيير زيت، فرامل، كاوتش..." autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="csCost">التكلفة</label>
+        <input id="csCost" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="csOdo">قراءة العداد (كم)</label>
+        <input id="csOdo" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="csDueKm">الصيانة الجاية عند (كم)</label>
+        <input id="csDueKm" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="csDueDate">أو بتاريخ</label>
+        <input id="csDueDate" type="date">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="csDate">تاريخ الصيانة</label>
+        <input id="csDate" type="date">
+      </div>
+      <button id="csSave" class="primary" type="button">سجّل الصيانة</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>التفويلات</h2><span class="muted">الاستهلاك بين كل تفويلة</span></div>
+      <ul id="carFillList" class="list"></ul>
+      <p class="empty" id="carFillEmpty" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>سجل الصيانة</h2></div>
+      <ul id="carSvcList" class="list"></ul>
+      <p class="empty" id="carSvcEmpty" hidden></p>
+    </section>
+  </section>
+
   <!-- الدهب -->
   <section class="view" id="view-gold" role="tabpanel" aria-label="الدهب" hidden>
     <section class="card">
@@ -284,6 +373,9 @@
   <button class="tab" type="button" data-view="income" role="tab" aria-selected="false">
     <span class="ti">💵</span><span class="tl">الدخل</span>
   </button>
+  <button class="tab" type="button" data-view="car" role="tab" aria-selected="false">
+    <span class="ti">🚗</span><span class="tl">العربية</span>
+  </button>
   <button class="tab" type="button" data-view="gold" role="tab" aria-selected="false">
     <span class="ti">🥇</span><span class="tl">الدهب</span>
   </button>
@@ -345,6 +437,6 @@
   </div>
 </div>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
