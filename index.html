@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
 <header class="topbar">
@@ -262,6 +262,21 @@
       <button id="csSave" class="primary" type="button">سجّل الصيانة</button>
     </section>
 
+    <section class="card add-card">
+      <div class="card-head"><h2>قراءة عدّاد</h2></div>
+      <div class="field">
+        <label class="field-lbl" for="crOdo">قراءة العداد (كم)</label>
+        <input id="crOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="crDate">التاريخ</label>
+        <input id="crDate" type="date">
+      </div>
+      <button id="crSave" class="primary" type="button">سجّل قراءة العداد</button>
+      <ul id="carReadList" class="list" style="margin-top:10px"></ul>
+      <p class="empty" id="carReadEmpty" hidden></p>
+    </section>
+
     <section class="card">
       <div class="card-head"><h2>التفويلات</h2><span class="muted">الاستهلاك بين كل تفويلة</span></div>
       <ul id="carFillList" class="list"></ul>
@@ -437,6 +452,6 @@
   </div>
 </div>
 
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
