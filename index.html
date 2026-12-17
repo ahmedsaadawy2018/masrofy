@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 <header class="topbar">
@@ -200,7 +200,7 @@
     <section class="card">
       <div class="card-head"><h2>ملخص العربية</h2><span class="muted">العداد</span></div>
       <div class="car-stats">
-        <div class="stat"><span class="stat-lbl">آخر قراءة</span><strong id="carOdo">-</strong></div>
+        <div class="stat"><span class="stat-lbl">آخر عداد</span><strong id="carOdo">-</strong></div>
         <div class="stat"><span class="stat-lbl">مشيت الشهر ده</span><strong id="carKmMonth">-</strong></div>
         <div class="stat"><span class="stat-lbl">متوسط الاستهلاك</span><strong id="carAvg" class="small">-</strong></div>
         <div class="stat"><span class="stat-lbl">تكلفة الكيلو</span><strong id="carCpk" class="small">-</strong></div>
@@ -224,12 +224,12 @@
         <input id="cfTotal" type="text" inputmode="decimal" placeholder="بيتحسب لوحده" autocomplete="off">
       </div>
       <div class="field">
-        <span class="field-lbl">نوع التفويلة</span>
-        <div class="chips small" id="cfFull" role="group" aria-label="نوع التفويلة"></div>
+        <label class="field-lbl" for="cfKm">مشيت كام كم من آخر تفويلة</label>
+        <input id="cfKm" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
       </div>
       <div class="field">
-        <label class="field-lbl" for="cfOdo">قراءة العداد (كم)</label>
-        <input id="cfOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+        <label class="field-lbl" for="cfOdo">قراءة العداد (اختياري)</label>
+        <input id="cfOdo" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="cfDate">التاريخ</label>
@@ -270,8 +270,12 @@
     <section class="card add-card">
       <div class="card-head"><h2>قراءة عدّاد</h2></div>
       <div class="field">
-        <label class="field-lbl" for="crOdo">قراءة العداد (كم)</label>
-        <input id="crOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+        <label class="field-lbl" for="crKm">مشيت كام كم</label>
+        <input id="crKm" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="crOdo">قراءة العداد (اختياري)</label>
+        <input id="crOdo" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="crDate">التاريخ</label>
@@ -457,6 +461,6 @@
   </div>
 </div>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
