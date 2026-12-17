@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=29">
+<link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
 <header class="topbar">
@@ -205,7 +205,8 @@
         <div class="stat"><span class="stat-lbl">متوسط الاستهلاك</span><strong id="carAvg" class="small">-</strong></div>
         <div class="stat"><span class="stat-lbl">تكلفة الكيلو</span><strong id="carCpk" class="small">-</strong></div>
       </div>
-      <p class="rp-line" style="margin-top:10px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
+      <p class="hint" id="carAvgNote" style="margin:8px 0 0"></p>
+      <p class="rp-line" style="margin-top:8px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
     </section>
 
     <section class="card add-card">
@@ -221,6 +222,10 @@
       <div class="field">
         <label class="field-lbl" for="cfTotal">الإجمالي المدفوع</label>
         <input id="cfTotal" type="text" inputmode="decimal" placeholder="بيتحسب لوحده" autocomplete="off">
+      </div>
+      <div class="field">
+        <span class="field-lbl">نوع التفويلة</span>
+        <div class="chips small" id="cfFull" role="group" aria-label="نوع التفويلة"></div>
       </div>
       <div class="field">
         <label class="field-lbl" for="cfOdo">قراءة العداد (كم)</label>
@@ -452,6 +457,6 @@
   </div>
 </div>
 
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
