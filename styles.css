@@ -249,6 +249,8 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
 .car-stats .stat strong{font-size:15px}
 .tabbar .tab{font-size:9px;letter-spacing:0;padding:5px 0;gap:2px}
 .tabbar .ti{font-size:15px;line-height:1.1}
+.item.inc{background:#fff9ec;border-color:#f0dcb4}
+.item.inc .sub{color:#8a6d2f}
 .ms-val2{display:block;font-size:12px;font-weight:800;color:var(--brand-dark);margin-top:2px}
 .inc-amt{color:var(--brand-dark);font-weight:800}
 .tabbar .tab{font-size:10.5px;padding:5px 1px;gap:2px}
@@ -362,5 +364,7 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
   .lim-bar{background:#22302e}
   .lim-over,.lim-bad{color:#ff9a8c}
   .ms-val2,.inc-amt{color:#8fe0d4}
+  .item.inc{background:#2a2418;border-color:#4a3d22}
+  .item.inc .sub{color:#d8b878}
   .srcwarn{color:#e0a252}
 }
