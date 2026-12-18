@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '33';
+  var VERSION = '34';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -90,6 +90,14 @@
     carCpk: document.getElementById('carCpk'),
     carDue: document.getElementById('carDue'),
     carAvgNote: document.getElementById('carAvgNote'),
+    fillSheet: document.getElementById('fillSheet'),
+    fillTotal: document.getElementById('fillTotal'),
+    fillPpl: document.getElementById('fillPpl'),
+    fillLitres: document.getElementById('fillLitres'),
+    fillKm: document.getElementById('fillKm'),
+    fillOdo: document.getElementById('fillOdo'),
+    fillSave: document.getElementById('fillSave'),
+    fillCancel: document.getElementById('fillCancel'),
     cfKm: document.getElementById('cfKm'),
     crKm: document.getElementById('crKm'),
     carOdo: document.getElementById('carOdo'),
@@ -486,22 +494,46 @@
     return max;
   }
 
-  function carStats() {
-    var litres = 0, km = 0, cost = 0, n = 0;
-    carOf().fills.forEach(function (x) {
-      if (x.km > 0) { litres += x.litres; km += x.km; cost += x.total; n++; }
+  function benzineExpenses() {
+    return state.expenses.filter(function (e) { return e.cat === 'benzine'; })
+      .sort(function (x, y) { return x.date < y.date ? 1 : (x.date > y.date ? -1 : 0); });
+  }
+
+  function fillDetail(exp) {
+    var f = carOf().fills;
+    for (var i = 0; i < f.length; i++) {
+      if (exp.carId && f[i].id === exp.carId) return f[i];
+      if (f[i].id === exp.id) return f[i];
+    }
+    return null;
+  }
+
+  function carFillRows() {
+    return benzineExpenses().map(function (exp) {
+      return { exp: exp, d: fillDetail(exp) };
     });
-    if (!(km > 0)) return { avg: null, cpk: null, km: 0, n: 0 };
+  }
+
+  function carStats() {
+    var litres = 0, km = 0, cost = 0, n = 0, skipped = 0;
+    carFillRows().forEach(function (r) {
+      if (r.d && r.d.km > 0 && r.d.litres > 0) {
+        litres += r.d.litres; km += r.d.km; cost += r.exp.amount; n++;
+      } else {
+        skipped++;
+      }
+    });
+    if (!(km > 0)) return { avg: null, cpk: null, km: 0, n: 0, skipped: skipped };
     return {
       avg: Math.round(litres / km * 100 * 10) / 10,
       cpk: Math.round(cost / km * 100) / 100,
-      km: km, n: n
+      km: km, n: n, skipped: skipped
     };
   }
 
-  function fillConsumption(fill) {
-    if (!(fill.km > 0)) return { text: 'مفيش كيلومترات', ok: false };
-    return { text: Math.round(fill.litres / fill.km * 100 * 10) / 10 + ' لتر/100كم', ok: true };
+  function fillConsumption(d) {
+    if (!d || !(d.km > 0) || !(d.litres > 0)) return { text: 'بيانات ناقصة', ok: false };
+    return { text: Math.round(d.litres / d.km * 100 * 10) / 10 + ' لتر/100كم', ok: true };
   }
 
   function carNextDue() {
@@ -525,14 +557,16 @@
 
   function carKmInMonth(mk) {
     var km = 0;
-    carOf().fills.forEach(function (x) { if (x.date.slice(0, 7) === mk && x.km > 0) km += x.km; });
+    carFillRows().forEach(function (r) {
+      if (r.d && r.exp.date.slice(0, 7) === mk && r.d.km > 0) km += r.d.km;
+    });
     carOf().readings.forEach(function (x) { if (x.date.slice(0, 7) === mk && x.km > 0) km += x.km; });
     return km > 0 ? km : null;
   }
 
   function carSpendInMonth(mk) {
     var t = 0, n = 0;
-    carOf().fills.forEach(function (x) { if (x.date.slice(0, 7) === mk) { t += x.total; n++; } });
+    benzineExpenses().forEach(function (e) { if (e.date.slice(0, 7) === mk) { t += e.amount; n++; } });
     carOf().services.forEach(function (x) { if (x.date.slice(0, 7) === mk) { t += x.cost; n++; } });
     return { total: Math.round(t * 100) / 100, count: n };
   }
@@ -552,9 +586,16 @@
     if (el.carOdo) el.carOdo.textContent = odo > 0 ? (fmt(odo) + ' كم') : '-';
     if (el.carKmMonth) el.carKmMonth.textContent = km === null ? '-' : (fmt(km) + ' كم');
     if (el.carAvgNote) {
-      el.carAvgNote.textContent = st.avg === null
-        ? 'الاستهلاك وتكلفة الكيلو محتاجين كيلومترات: اكتب «مشيت كام كم» في التفويلة.'
-        : ('الاستهلاك وتكلفة الكيلو على ' + fmt(st.km) + ' كم مسجلة في ' + st.n + ' تفويلة.');
+      var noteTxt;
+      if (st.avg === null) {
+        noteTxt = 'مفيش تفويلة كاملة البيانات. كمّل اللترات والمسافة عشان أحسب الاستهلاك وتكلفة الكيلو.';
+      } else {
+        noteTxt = 'الاستهلاك وتكلفة الكيلو على ' + fmt(st.km) + ' كم في ' + st.n + ' تفويلة.';
+      }
+      if (st.skipped > 0) {
+        noteTxt += ' و' + st.skipped + ' تفويلة مستبعدة من المتوسط (بياناتها ناقصة).';
+      }
+      el.carAvgNote.textContent = noteTxt;
     }
     if (el.carDue) {
       if (!due) el.carDue.textContent = 'مفيش صيانة محددة';
@@ -565,7 +606,7 @@
     if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(lastFuelPrice());
     if (el.cfLitres && !el.cfLitres.dataset.touched) el.cfLitres.value = '';
 
-    var f = carFills().slice().reverse();
+    var rows = carFillRows();
     var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
     if (el.carReadEmpty) {
       el.carReadEmpty.hidden = rd2.length > 0;
@@ -584,19 +625,23 @@
     }
 
     if (el.carFillEmpty) {
-      el.carFillEmpty.hidden = f.length > 0;
-      el.carFillEmpty.textContent = 'مفيش تفويلات مسجلة. سجّل أول تفويلة من فوق عشان أحسبلك الاستهلاك.';
+      el.carFillEmpty.hidden = rows.length > 0;
+      el.carFillEmpty.textContent = 'مفيش تفويلات مسجلة. سجّل أول تفويلة من فوق، أو سجّل مصروف بنزين من تاب المصروفات وهتلاقيه هنا.';
     }
     if (el.carFillList) {
-      var sortedAsc = carFills();
-      el.carFillList.innerHTML = f.map(function (x) {
-        var cons = fillConsumption(x).text;
-        var sub = [labelDate(x.date), fmt(x.litres) + ' لتر', fmt(x.ppl) + ' ج/لتر'].join(' · ');
-        var dist = x.km > 0 ? (fmt(x.km) + ' كم') : 'كيلومترات مش مسجلة';
-        return '<li class="item">' +
+      el.carFillList.innerHTML = rows.map(function (r) {
+        var x = r.exp;
+        var d = r.d;
+        var cons = fillConsumption(d).text;
+        var bits = [labelDate(x.date)];
+        if (d && d.litres > 0) bits.push(fmt(d.litres) + ' لتر');
+        if (d && d.ppl > 0) bits.push(fmt(d.ppl) + ' ج/لتر');
+        var dist = d && d.km > 0 ? (fmt(d.km) + ' كم') : 'مشيت كام كم؟ مش مسجلة';
+        var tail = d && d.litres > 0 ? (esc(dist) + ' · ' + esc(cons)) : 'ناقص البيانات — دوس تكمّلها';
+        return '<li class="item' + (d && d.km > 0 && d.litres > 0 ? '' : ' inc') + '" data-fillid="' + esc(x.id) + '">' +
           '<span class="em">⛽</span>' +
-          '<span><span class="nm">' + fmt(x.total) + ' ج.م</span><br><span class="sub">' + esc(sub) + '</span>' +
-          '<br><span class="sub">' + esc(dist) + ' · ' + esc(cons) + '</span></span>' +
+          '<span><span class="nm">' + fmt(x.amount) + ' ج.م</span><br><span class="sub">' + esc(bits.join(' · ')) + '</span>' +
+          '<br><span class="sub">' + tail + '</span></span>' +
           '<button type="button" class="del" data-carfdel="' + esc(x.id) + '" aria-label="حذف">✕</button>' +
           '</li>';
       }).join('');
@@ -1404,9 +1449,9 @@
     closeSheet();
     var gone = null;
     for (var gi = 0; gi < state.expenses.length; gi++) if (state.expenses[gi].id === id) gone = state.expenses[gi];
-    if (gone && gone.carId) {
-      var cid = gone.carId;
-      carOf().fills = carOf().fills.filter(function (x) { return x.id !== cid; });
+    if (gone && (gone.carId || gone.cat === 'benzine')) {
+      var cid = gone.carId || gone.id;
+      carOf().fills = carOf().fills.filter(function (x) { return x.id !== cid && x.id !== gone.id; });
       carOf().services = carOf().services.filter(function (x) { return x.id !== cid; });
     }
     state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
@@ -1959,6 +2004,71 @@
     toast('اتمسح الحد');
   });
 
+  /* ---------- كمّل تفويلة ---------- */
+
+  var editingFillId = '';
+
+  function openFillSheet(expId) {
+    if (!el.fillSheet) return;
+    var exp = null;
+    for (var i = 0; i < state.expenses.length; i++) if (state.expenses[i].id === expId) exp = state.expenses[i];
+    if (!exp) return;
+    editingFillId = expId;
+    var d = fillDetail(exp);
+    el.fillTotal.value = String(exp.amount);
+    el.fillPpl.value = String(d && d.ppl > 0 ? d.ppl : lastFuelPrice());
+    el.fillLitres.value = d && d.litres > 0 ? String(Math.round(d.litres * 100) / 100) : '';
+    delete el.fillLitres.dataset.touched;
+    if (el.fillKm) el.fillKm.value = d && d.km > 0 ? String(d.km) : '';
+    if (el.fillOdo) el.fillOdo.value = d && d.odo > 0 ? String(d.odo) : '';
+    el.fillSheet.hidden = false;
+    setTimeout(function () { el.fillTotal.focus(); }, 60);
+  }
+
+  function closeFillSheet() { if (el.fillSheet) el.fillSheet.hidden = true; }
+
+  function fillCalcLitres() {
+    var t = parseAmount(el.fillTotal.value);
+    var p = parseAmount(el.fillPpl.value);
+    if (t > 0 && p > 0 && el.fillLitres && !el.fillLitres.dataset.touched) {
+      el.fillLitres.value = String(Math.round(t / p * 100) / 100);
+    }
+  }
+  if (el.fillTotal) el.fillTotal.addEventListener('input', fillCalcLitres);
+  if (el.fillPpl) el.fillPpl.addEventListener('input', fillCalcLitres);
+  if (el.fillLitres) el.fillLitres.addEventListener('input', function () { el.fillLitres.dataset.touched = '1'; });
+  if (el.fillCancel) el.fillCancel.addEventListener('click', closeFillSheet);
+  if (el.fillSave) el.fillSave.addEventListener('click', function () {
+    var exp = null;
+    for (var i = 0; i < state.expenses.length; i++) if (state.expenses[i].id === editingFillId) exp = state.expenses[i];
+    if (!exp) { closeFillSheet(); return; }
+    var total = parseAmount(el.fillTotal.value);
+    var ppl = parseAmount(el.fillPpl.value);
+    var litresTyped = parseAmount(el.fillLitres.value);
+    var litres = (el.fillLitres.dataset.touched && litresTyped > 0) ? litresTyped : (ppl > 0 ? total / ppl : 0);
+    litres = Math.round(litres * 10000) / 10000;
+    var km = parseAmount(el.fillKm ? el.fillKm.value : '');
+    var odo = parseAmount(el.fillOdo ? el.fillOdo.value : '');
+    if (!total || total <= 0) { toast('اكتب المدفوع', true); el.fillTotal.focus(); return; }
+    if (!ppl || ppl <= 0) { toast('اكتب سعر اللتر', true); el.fillPpl.focus(); return; }
+    if (!litres || litres <= 0) { toast('اكتب اللترات', true); el.fillLitres.focus(); return; }
+    exp.amount = Math.round(total * 100) / 100;
+    exp.carId = exp.id;
+    var det = fillDetail(exp);
+    if (!det) { det = { id: exp.id }; carOf().fills.push(det); }
+    det.id = exp.id;
+    det.date = exp.date;
+    det.litres = litres;
+    det.ppl = Math.round(ppl * 100) / 100;
+    det.total = Math.round(total * 100) / 100;
+    det.km = km > 0 ? Math.round(km) : 0;
+    det.odo = odo > 0 ? Math.round(odo) : 0;
+    persist();
+    closeFillSheet();
+    renderAll();
+    toast('اتكملت التفويلة ✓');
+  });
+
   /* ---------- الدخل ---------- */
 
   var incKind = INCOME_KINDS[0];
@@ -2071,15 +2181,19 @@
   });
 
   if (el.carFillList) el.carFillList.addEventListener('click', function (ev) {
-    var b = ev.target.closest ? ev.target.closest('[data-carfdel]') : null;
-    if (!b) return;
-    var id = b.getAttribute('data-carfdel');
-    carOf().fills = carOf().fills.filter(function (x) { return x.id !== id; });
-    dropCarExpense(id);
-    if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
-    persist();
-    renderAll();
-    toast('اتحذفت التفويلة');
+    var del = ev.target.closest ? ev.target.closest('[data-carfdel]') : null;
+    if (del) {
+      var id = del.getAttribute('data-carfdel');
+      carOf().fills = carOf().fills.filter(function (x) { return x.id !== id; });
+      state.expenses = state.expenses.filter(function (x) { return x.id !== id && x.carId !== id; });
+      if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
+      persist();
+      renderAll();
+      toast('اتحذفت التفويلة');
+      return;
+    }
+    var row = ev.target.closest ? ev.target.closest('[data-fillid]') : null;
+    if (row) openFillSheet(row.getAttribute('data-fillid'));
   });
   if (el.carSvcList) el.carSvcList.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('[data-carsdel]') : null;
