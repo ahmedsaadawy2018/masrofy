@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '35';
+  var VERSION = '36';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -503,16 +503,16 @@
   function fillDistance(d, expDate) {
     if (!d || !(d.odo > 0)) return { km: 0, state: 'noodo' };
     var pts = carOdoPoints();
-    var prev = null;
+    var next = null;
     for (var i = 0; i < pts.length; i++) {
       var p = pts[i];
-      if (p.date < expDate || (p.date === expDate && p.odo < d.odo)) {
-        if (!prev || p.date > prev.date || (p.date === prev.date && p.odo > prev.odo)) prev = p;
+      if (p.date > expDate || (p.date === expDate && p.odo > d.odo)) {
+        if (!next || p.date < next.date || (p.date === next.date && p.odo < next.odo)) next = p;
       }
     }
-    if (!prev) return { km: 0, state: 'noprev' };
-    if (d.odo <= prev.odo) return { km: 0, state: 'bad', prevOdo: prev.odo };
-    return { km: d.odo - prev.odo, state: 'ok', prevOdo: prev.odo };
+    if (!next) return { km: 0, state: 'waiting' };
+    if (next.odo <= d.odo) return { km: 0, state: 'bad', nextOdo: next.odo };
+    return { km: next.odo - d.odo, state: 'ok', nextOdo: next.odo };
   }
 
   function benzineExpenses() {
@@ -611,7 +611,7 @@
     if (el.carAvgNote) {
       var noteTxt;
       if (st.avg === null) {
-        noteTxt = 'مفيش تفويلة كاملة البيانات. سجّل قراءة العداد في كل تفويلة عشان أحسب المسافة والاستهلاك.';
+        noteTxt = 'مفيش تفويلة اتقفلت بقراءة اللي بعدها. سجّل التفويلة الجاية عشان أحسب المسافة والاستهلاك.';
       } else {
         noteTxt = 'الاستهلاك وتكلفة الكيلو على ' + fmt(st.km) + ' كم في ' + st.n + ' تفويلة.';
       }
@@ -662,10 +662,10 @@
         var tail;
         if (!d || !(d.odo > 0) || !(d.litres > 0)) {
           tail = 'ناقص البيانات — دوس تكمّلها';
-        } else if (dist.state === 'noprev') {
-          tail = 'محتاج قراءة قبلها — مستبعدة من المتوسط';
+        } else if (dist.state === 'waiting') {
+          tail = 'مستني التفويلة الجاية عشان أحسب المسافة';
         } else if (dist.state === 'bad') {
-          tail = 'قراءة أقل من اللي قبلها (' + fmt(dist.prevOdo) + ') — مستبعدة';
+          tail = 'قراءة اللي بعدها أقل (' + fmt(dist.nextOdo) + ') — مستبعدة';
         } else {
           tail = fmt(dist.km) + ' كم · ' + cons.text;
         }
