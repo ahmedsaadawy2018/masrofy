@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
 <header class="topbar">
@@ -224,12 +224,8 @@
         <input id="cfLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر" autocomplete="off">
       </div>
       <div class="field">
-        <label class="field-lbl" for="cfKm">مشيت كام كم من آخر تفويلة</label>
-        <input id="cfKm" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
-      </div>
-      <div class="field">
-        <label class="field-lbl" for="cfOdo">قراءة العداد (اختياري)</label>
-        <input id="cfOdo" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
+        <label class="field-lbl" for="cfOdo">قراءة العداد (كم)</label>
+        <input id="cfOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="cfDate">التاريخ</label>
@@ -270,12 +266,8 @@
     <section class="card add-card">
       <div class="card-head"><h2>قراءة عدّاد</h2></div>
       <div class="field">
-        <label class="field-lbl" for="crKm">مشيت كام كم</label>
-        <input id="crKm" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
-      </div>
-      <div class="field">
-        <label class="field-lbl" for="crOdo">قراءة العداد (اختياري)</label>
-        <input id="crOdo" type="text" inputmode="numeric" placeholder="اختياري" autocomplete="off">
+        <label class="field-lbl" for="crOdo">قراءة العداد (كم)</label>
+        <input id="crOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="crDate">التاريخ</label>
@@ -424,10 +416,8 @@
     <input id="fillPpl" type="text" inputmode="decimal" placeholder="0">
     <label class="field-lbl" for="fillLitres" style="display:block;margin:12px 0 7px">اللترات (بتتحسب لوحدها)</label>
     <input id="fillLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر">
-    <label class="field-lbl" for="fillKm" style="display:block;margin:12px 0 7px">مشيت كام كم من آخر تفويلة</label>
-    <input id="fillKm" type="text" inputmode="numeric" placeholder="0">
-    <label class="field-lbl" for="fillOdo" style="display:block;margin:12px 0 7px">قراءة العداد (اختياري)</label>
-    <input id="fillOdo" type="text" inputmode="numeric" placeholder="اختياري">
+    <label class="field-lbl" for="fillOdo" style="display:block;margin:12px 0 7px">قراءة العداد (كم)</label>
+    <input id="fillOdo" type="text" inputmode="numeric" placeholder="0">
     <button id="fillSave" class="primary" type="button">احفظ التفويلة</button>
     <button id="fillCancel" class="ghost" type="button">إلغاء</button>
   </div>
@@ -479,6 +469,6 @@
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
