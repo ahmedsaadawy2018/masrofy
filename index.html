@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
 <header class="topbar">
@@ -414,6 +414,24 @@
   </button>
 </nav>
 
+<div class="sheet" id="fillSheet" hidden>
+  <div class="sheet-card">
+    <h2 style="margin:0 0 8px">كمّل التفويلة</h2>
+    <p class="hint" style="margin:0 0 12px;text-align:center">ده نفس المصروف اللي في تاب المصروفات، مش هيتكرر.</p>
+    <label class="field-lbl" for="fillTotal">المدفوع</label>
+    <input id="fillTotal" type="text" inputmode="decimal" placeholder="0">
+    <label class="field-lbl" for="fillPpl" style="display:block;margin:12px 0 7px">سعر اللتر</label>
+    <input id="fillPpl" type="text" inputmode="decimal" placeholder="0">
+    <label class="field-lbl" for="fillLitres" style="display:block;margin:12px 0 7px">اللترات (بتتحسب لوحدها)</label>
+    <input id="fillLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر">
+    <label class="field-lbl" for="fillKm" style="display:block;margin:12px 0 7px">مشيت كام كم من آخر تفويلة</label>
+    <input id="fillKm" type="text" inputmode="numeric" placeholder="0">
+    <label class="field-lbl" for="fillOdo" style="display:block;margin:12px 0 7px">قراءة العداد (اختياري)</label>
+    <input id="fillOdo" type="text" inputmode="numeric" placeholder="اختياري">
+    <button id="fillSave" class="primary" type="button">احفظ التفويلة</button>
+    <button id="fillCancel" class="ghost" type="button">إلغاء</button>
+  </div>
+</div>
 <div class="sheet" id="limitSheet" hidden>
   <div class="sheet-card">
     <h2 style="margin:0 0 8px">حد التصنيف</h2>
@@ -461,6 +479,6 @@
   </div>
 </div>
 
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
