@@ -37,4 +37,16 @@ jobs:
           fi
           git add prices.json
           git commit -m "تحديث أسعار الذهب والعملات"
-          git push
+          # لو حد دفع على main في نفس اللحظة (زي نشر نسخة من التطبيق) الدفع بيترفض،
+          # فبنعمل rebase ونحاول تاني بدل ما الـ run يفشل ويبعت إيميل.
+          for i in 1 2 3 4 5; do
+            if git push; then
+              echo "تم دفع الأسعار (محاولة $i)"
+              exit 0
+            fi
+            echo "الدفع اترفض (محاولة $i) - rebase وحاولة تانية"
+            sleep $((i * 5))
+            git pull --rebase --autostash origin main || git rebase --abort || true
+          done
+          echo "فشل دفع الأسعار بعد 5 محاولات"
+          exit 1
