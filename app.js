@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '36';
+  var VERSION = '37';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -15,7 +15,10 @@
     { id: 'gam3eya', name: 'جمعية', short: 'جمعية', em: '🤝' },
     { id: 'saving',  name: 'تحويلات/ادخار', short: 'ادخار', em: '💰' },
     { id: 'other',   name: 'أخرى', short: 'أخرى', em: '📦' },
-    { id: 'service', name: 'صيانة العربية', short: 'صيانة', em: '🔧' }
+    { id: 'service', name: 'صيانة العربية', short: 'صيانة', em: '🔧' },
+    { id: 'net', name: 'انترنت منزلى', short: 'انترنت منزلى', em: '🌐' },
+    { id: 'hambaka', name: 'همبكة', short: 'همبكة', em: '🍽' },
+    { id: 'workb', name: 'فطار الشغل', short: 'فطار الشغل', em: '🥪' }
   ];
   var PAYS = ['كاش', 'فيزا', 'محفظة'];
   var INCOME_KINDS = ['راتب', 'شغل حر', 'أخرى'];
