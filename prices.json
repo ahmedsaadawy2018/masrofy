@@ -1,19 +1,19 @@
 {
-  "updated_at": "2026-12-19T17:46:59+02:00",
-  "updated_label": "السبت 19 ديسمبر 2026 · 5:46 م",
+  "updated_at": "2026-12-19T18:23:58+02:00",
+  "updated_label": "السبت 19 ديسمبر 2026 · 6:23 م",
   "stale_after_hours": 5,
   "estimated": false,
   "source_gold": {
     "name": "eDahab",
     "url": "https://edahabapp.com/prices-dashboard",
     "note": "سعر البيع",
-    "updated_at": "2026-12-19T17:47:00+02:00"
+    "updated_at": "2026-12-19T18:23:00+02:00"
   },
   "source_fx": {
     "name": "QNB",
     "url": "https://ta3weem.com/en/banks/qatar-national-bank-alahli-qnb-alahli",
     "note": "سعر الشراء · الرقم عن طريق ta3weem",
-    "updated_at": "2026-12-19T17:45:00+02:00"
+    "updated_at": "2026-12-19T18:21:00+02:00"
   },
   "sources": [
     {
@@ -30,10 +30,10 @@
     }
   ],
   "gold": {
-    "g24": 6623.0,
-    "g21": 5795.0,
-    "g18": 4967.0,
-    "pound": 46360.0,
+    "g24": 6617.0,
+    "g21": 5790.0,
+    "g18": 4963.0,
+    "pound": 46320.0,
     "ounce_usd": 3657.9
   },
   "fx": {
@@ -49,6 +49,6 @@
     "delta": 0.0,
     "threshold": 0.5,
     "last_hour_value": 54.09,
-    "last_hour_at": "2026-12-19T17:04:27+02:00"
+    "last_hour_at": "2026-12-19T17:46:59+02:00"
   }
 }
