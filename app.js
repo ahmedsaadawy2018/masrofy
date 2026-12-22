@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '40';
+  var VERSION = '41';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -2410,7 +2410,62 @@
     return isFinite(v) ? Math.round(Math.abs(v) * 100) / 100 : 0;
   }
 
+  function normAr(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/\u0640/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function mapCategory(desc) {
+    var d = normAr(desc);
+    var flat = d.replace(/ /g, '');
+    function has(w) { return flat.indexOf(normAr(w).replace(/ /g, '')) > -1; }
+    if (has('وقود') || has('بنزين')) return 'benzine';
+    if (has('فطار')) return 'workb';
+    if (has('سداد بنك اهلي') || has('بنك اهلي')) return 'visa';
+    if (has('جمعيه')) return 'gam3eya';
+    if (has('سجاير') || has('سجائر')) return 'smoke';
+    if (has('طلبات بيت') || has('كارفور') || has('مزارع دينا') || has('سعودي') || has('عيش')) return 'home';
+    return 'other';
+  }
+
+  var PDF_SKIP = ['رقم التقرير', 'اسم الحساب', 'إسم الحساب', 'تاريخ إصدار', 'المتبقي', 'مجموع المقبوضات',
+    'مجموع المصروفات', 'تقرير للفترة', 'أنشئت بواسطة', 'الرصيد', 'الشرح', 'التاريخ', 'عهدتي'];
+
   function parseLine(line) {
+    var nrm = normAr(line);
+    for (var s = 0; s < PDF_SKIP.length; s++) {
+      if (nrm.indexOf(normAr(PDF_SKIP[s])) > -1) return null;
+    }
+    var dm = line.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+    if (dm) {
+      var date = dm[3] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[1]).slice(-2);
+      var before = line.slice(0, line.indexOf(dm[0]));
+      var after = line.slice(line.indexOf(dm[0]) + dm[0].length);
+      var nums = (before.match(/-?\d[\d,]*(\.\d+)?/g) || []).map(function (t) { return parseAmountToken(t); });
+      var signed = before.match(/-\s*\d[\d,]*(\.\d+)?/g) || [];
+      var desc = after.replace(/[^\u0600-\u06FF\w\s]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (nums.length >= 2) {
+        var vals = nums.slice();
+        if (signed.length && Math.abs(parseAmountToken(signed[0])) === vals[0]) vals = vals.slice(1);
+        if (!desc) desc = 'مصروف من الملف';
+        if (vals.length >= 2) {
+          var sarf = vals[0], qabd = vals[1];
+          if (sarf > 0) return { type: 'expense', date: date, amount: sarf, desc: desc, cat: mapCategory(desc), on: true };
+          if (qabd > 0) return { type: 'income', date: date, amount: qabd, desc: desc, cat: 'other', on: true };
+          return null;
+        }
+      }
+    }
+    return parseLineGeneric(line);
+  }
+
+  function parseLineGeneric(line) {
     var m = line.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/) ||
             line.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
     if (!m) return null;
@@ -2431,7 +2486,7 @@
     if (!amount) return null;
     var desc = rest.replace(amtTok, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!desc) desc = 'مصروف من الملف';
-    return { date: date, amount: amount, desc: desc, cat: 'other', on: true };
+    return { type: 'expense', date: date, amount: amount, desc: desc, cat: mapCategory(desc), on: true };
   }
 
   function renderPdfPreview() {
@@ -2446,9 +2501,11 @@
           '<input type="text" class="pdf-date" data-pdfdate="' + i + '" value="' + esc(r.date) + '">' +
           '<input type="text" class="pdf-desc" data-pdfdesc="' + i + '" value="' + esc(r.desc) + '">' +
           '<input type="text" class="pdf-amt" data-pdfamt="' + i + '" value="' + r.amount + '">' +
-          '<select data-pdfcat="' + i + '">' + CATS.map(function (c) {
-            return '<option value="' + c.id + '"' + (c.id === r.cat ? ' selected' : '') + '>' + esc(c.short || c.name) + '</option>';
-          }).join('') + '</select>' +
+          (r.type === 'income'
+            ? '<span class="pdf-inc">دخل</span>'
+            : '<select data-pdfcat="' + i + '">' + CATS.map(function (c) {
+              return '<option value="' + c.id + '"' + (c.id === r.cat ? ' selected' : '') + '>' + esc(c.short || c.name) + '</option>';
+            }).join('') + '</select>') +
           '</div>';
       });
       html += '</div>';
@@ -2462,16 +2519,29 @@
   }
 
   function pdfImport() {
-    var added = 0, dup = 0;
+    var added = 0, addedInc = 0, dup = 0;
+    state.incomes = state.incomes || [];
     pdfRows.forEach(function (r) {
       if (!r.on) return;
       if (!r.amount || r.amount <= 0 || !isISO(r.date)) return;
+      var amt = Math.round(r.amount * 100) / 100;
+      if (r.type === 'income') {
+        var dupInc = state.incomes.some(function (x) {
+          return x.date === r.date && Math.abs(x.amount - amt) < 0.01 && (x.note || '') === r.desc;
+        });
+        if (dupInc) { dup++; return; }
+        state.incomes.push({
+          id: uid(), amount: amt, label: 'أخرى', note: r.desc, date: r.date, created: Date.now()
+        });
+        addedInc++;
+        return;
+      }
       var exists = state.expenses.some(function (e) {
-        return e.date === r.date && Math.abs(e.amount - r.amount) < 0.01 && (e.note || '') === r.desc;
+        return e.date === r.date && Math.abs(e.amount - amt) < 0.01 && (e.note || '') === r.desc;
       });
       if (exists) { dup++; return; }
       state.expenses.push({
-        id: uid(), amount: Math.round(r.amount * 100) / 100, cat: r.cat,
+        id: uid(), amount: amt, cat: r.cat,
         note: r.desc, date: r.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
       });
       added++;
@@ -2481,7 +2551,11 @@
     pdfRows = [];
     pdfUnreadable = [];
     renderPdfPreview();
-    toast('اتسجل ' + added + ' مصروف' + (dup ? (' · ' + dup + ' كانوا موجودين') : '') + ' ✓');
+    var bits = [];
+    if (added) bits.push('اتسجل ' + added + ' مصروف');
+    if (addedInc) bits.push(addedInc + ' دخل');
+    if (!bits.length) bits.push('مفيش جديد');
+    toast(bits.join(' · ') + (dup ? (' · ' + dup + ' كانوا موجودين') : '') + ' ✓');
   }
 
   if (el.pdfPreview) el.pdfPreview.addEventListener('click', function (ev) {
