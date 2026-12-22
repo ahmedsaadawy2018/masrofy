@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '38';
+  var VERSION = '39';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -127,6 +127,11 @@
     carSvcEmpty: document.getElementById('carSvcEmpty'),
     prevMonth5: document.getElementById('prevMonth5'),
     nextMonth5: document.getElementById('nextMonth5'),
+    pdfBtn: document.getElementById('pdfBtn'),
+    pdfFile: document.getElementById('pdfFile'),
+    pdfPickBtn: document.getElementById('pdfPickBtn'),
+    pdfPreview: document.getElementById('pdfPreview'),
+    pdfNote: document.getElementById('pdfNote'),
     prevMonth4: document.getElementById('prevMonth4'),
     nextMonth4: document.getElementById('nextMonth4'),
     limitsSlot: document.getElementById('limitsSlot'),
@@ -2150,6 +2155,394 @@
 
   if (el.prevMonth4) el.prevMonth4.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
   if (el.nextMonth4) el.nextMonth4.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
+
+  /* ---------- تصدير PDF ---------- */
+
+  function pdfHeader(ctx, W, PAD, title, sub) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#0f766e';
+    ctx.font = '700 44px system-ui, Tahoma, Arial';
+    ctx.fillText(title, W - PAD, PAD);
+    ctx.fillStyle = '#647673';
+    ctx.font = '400 28px system-ui, Tahoma, Arial';
+    ctx.fillText(sub, W - PAD, PAD + 58);
+  }
+
+  function reportPages(mk) {
+    var W = 1240, H = 1754, PAD = 70;
+    var pages = [], ctx, y;
+    function newPage() {
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      pages.push(cv);
+      y = PAD + 20;
+    }
+    function need(h) { if (y + h > H - PAD) newPage(); }
+    function line(str, size, weight, color, gap) {
+      need(size + 16);
+      ctx.font = (weight || '400') + ' ' + size + 'px system-ui, Tahoma, Arial';
+      ctx.fillStyle = color || '#0f1f1d';
+      ctx.textAlign = 'right';
+      ctx.fillText(str, W - PAD, y);
+      y += size + (gap === undefined ? 12 : gap);
+    }
+    function pair(left, right, size, color, gap) {
+      need(size + 18);
+      ctx.font = '600 ' + size + 'px system-ui, Tahoma, Arial';
+      ctx.fillStyle = '#0f1f1d';
+      ctx.textAlign = 'right';
+      ctx.fillText(left, W - PAD, y);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = color || '#0f766e';
+      ctx.fillText(right, PAD, y);
+      ctx.textAlign = 'right';
+      y += size + (gap === undefined ? 12 : gap);
+    }
+    function rule() { need(26); ctx.fillStyle = '#e3eae9'; ctx.fillRect(PAD, y, W - 2 * PAD, 2); y += 22; }
+
+    newPage();
+    pdfHeader(ctx, W, PAD, 'مصروفي', 'تقرير ' + monthName(mk));
+    y += 40;
+    rule();
+
+    var stats = monthStats(mk);
+    line('إجمالي المصروف', 34, '700', '#0f1f1d', 4);
+    line(fmt(stats.total) + ' ج.م · ' + stats.count + ' مصروف', 30, '400', '#0f766e', 18);
+    var inc = incomeTotal(mk);
+    if (inc > 0) {
+      var left = Math.round((inc - stats.total) * 100) / 100;
+      pair('الدخل', fmt(inc) + ' ج.م', 28);
+      pair('الباقي معاك', fmt(left) + ' ج.م', 28, left < 0 ? '#c0392b' : '#0f766e');
+    }
+    rule();
+
+    line('التوزيع على التصنيفات', 32, '700', '#0f1f1d', 14);
+    var rows = CATS.map(function (c) { return { c: c, v: stats.byCat[c.id] || 0 }; })
+      .filter(function (r) { return r.v > 0; })
+      .sort(function (x, z) { return z.v - x.v; });
+    if (!rows.length) {
+      line('مفيش مصروفات في ' + monthName(mk) + '.', 26, '400', '#647673', 12);
+    } else {
+      rows.forEach(function (r) {
+        var pct = stats.total > 0 ? Math.round(r.v / stats.total * 100) : 0;
+        pair(r.c.name + ' · ' + pct + '%', fmt(r.v) + ' ج.م', 26);
+      });
+    }
+    rule();
+
+    var goal = goalAmount();
+    if (goal > 0) {
+      var saved = savedIn(mk);
+      pair('هدف الادخار', fmt(goal) + ' ج.م', 26);
+      pair('اللي وفّرته', fmt(saved) + ' ج.م (' + Math.round(saved / goal * 100) + '%)', 26);
+      rule();
+    }
+
+    var lim = state.limits || {};
+    var over = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catSpent(mk, k) > lim[k]; });
+    if (over.length) {
+      line('عدّيت حدود', 30, '700', '#c0392b', 10);
+      over.forEach(function (k) {
+        var c = catById(k);
+        pair(c.name + ' (الحد ' + fmt(lim[k]) + ')', '+' + fmt(Math.round((catSpent(mk, k) - lim[k]) * 100) / 100) + ' ج.م', 25, '#c0392b');
+      });
+      rule();
+    }
+
+    var carRows = carFillRows().filter(function (r) { return r.exp.date.slice(0, 7) === mk; });
+    var svcRows = carOf().services.filter(function (s) { return s.date.slice(0, 7) === mk; });
+    if (carRows.length || svcRows.length) {
+      line('العربية', 32, '700', '#0f1f1d', 12);
+      var cs = carStats();
+      var spend = carSpendInMonth(mk);
+      pair('مصروف العربية الشهر ده', fmt(spend.total) + ' ج.م', 26);
+      if (cs.avg !== null) {
+        pair('متوسط الاستهلاك', cs.avg + ' لتر/100كم', 26);
+        pair('تكلفة الكيلو', fmt(cs.cpk) + ' ج.م/كم', 26);
+      } else {
+        line('الاستهلاك مش محسوب: مفيش تفويلة اتقفلت بقراءة اللي بعدها.', 24, '400', '#647673', 10);
+      }
+      carRows.forEach(function (r) {
+        var d = fillDistance(r.d, r.exp.date);
+        var tail = d.state === 'ok' ? (fmt(d.km) + ' كم') : (d.state === 'waiting' ? 'مستني التفويلة الجاية' : '—');
+        pair('⛽ ' + labelDate(r.exp.date) + ' · ' + tail, fmt(r.exp.amount) + ' ج.م', 24);
+      });
+      svcRows.forEach(function (s) {
+        pair('🔧 ' + s.what + ' · ' + labelDate(s.date), fmt(s.cost) + ' ج.م', 24);
+      });
+    }
+
+    need(40);
+    y = H - PAD - 10;
+    ctx.font = '400 20px system-ui, Tahoma, Arial';
+    ctx.fillStyle = '#9aa9a6';
+    ctx.textAlign = 'right';
+    ctx.fillText('مصروفي · بياناتك على جهازك · الإصدار ' + VERSION, W - PAD, y);
+    return pages;
+  }
+
+  function pdfFromJpegs(pages) {
+    var W = 595.28, H = 841.89;
+    var parts = [], offs = [], len = 0;
+    function pushBytes(u8) { parts.push(u8); len += u8.length; }
+    function pushStr(s) {
+      var u = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 0xff;
+      pushBytes(u);
+    }
+    var objs = [];
+    var n = pages.length;
+    objs.push('<< /Type /Catalog /Pages 2 0 R >>');
+    var kids = [];
+    for (var i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+    objs.push('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>');
+
+    pushStr('%PDF-1.4\n');
+    var bin = [];
+    function addObj(idx, dict, streamBytes) {
+      offs[idx] = len;
+      pushStr(idx + ' 0 obj\n' + dict + '\n');
+      if (streamBytes) { pushStr('stream\n'); pushBytes(streamBytes); pushStr('\nendstream\n'); }
+      pushStr('endobj\n');
+    }
+    var jpegBytes = pages.map(function (url) {
+      var b64 = url.split(',')[1];
+      var raw = atob(b64);
+      var u = new Uint8Array(raw.length);
+      for (var k = 0; k < raw.length; k++) u[k] = raw.charCodeAt(k);
+      return u;
+    });
+    for (var p = 0; p < n; p++) {
+      var pageId = 3 + p * 3, imgId = pageId + 1, cntId = pageId + 2;
+      addObj(pageId, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + cntId + ' 0 R >>');
+      addObj(imgId, '<< /Type /XObject /Subtype /Image /Width 1240 /Height 1754 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpegBytes[p].length + ' >>', jpegBytes[p]);
+      var content = 'q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q';
+      addObj(cntId, '<< /Length ' + content.length + ' >>', (function (s) {
+        var u = new Uint8Array(s.length);
+        for (var i2 = 0; i2 < s.length; i2++) u[i2] = s.charCodeAt(i2) & 0xff;
+        return u;
+      })(content));
+    }
+    var xref = len;
+    var total = 2 + n * 3;
+    var x = 'xref\n0 ' + (total + 1) + '\n0000000000 65535 f \n';
+    for (var o = 1; o <= total; o++) {
+      var off = offs[o] || 0;
+      var s2 = String(off);
+      while (s2.length < 10) s2 = '0' + s2;
+      x += s2 + ' 00000 n \n';
+    }
+    pushStr(x);
+    pushStr('trailer\n<< /Size ' + (total + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    var out = new Uint8Array(len);
+    var pos = 0;
+    parts.forEach(function (u) { out.set(u, pos); pos += u.length; });
+    return new Blob([out], { type: 'application/pdf' });
+  }
+
+  function exportPdf() {
+    try {
+      var pages = reportPages(viewMonth).map(function (cv) { return cv.toDataURL('image/jpeg', 0.9); });
+      var blob = pdfFromJpegs(pages);
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'masrofy-' + viewMonth + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(url); link.remove(); }, 4000);
+      toast('اتصدّر التقرير ✓');
+    } catch (e) {
+      toast('مش قادر أعمل الـ PDF', true);
+    }
+  }
+
+  if (el.pdfBtn) el.pdfBtn.addEventListener('click', exportPdf);
+
+  /* ---------- استيراد PDF ---------- */
+
+  var pdfRows = [];
+  var pdfUnreadable = [];
+
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      s.onload = function () {
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        } catch (e) {}
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = function () { reject(new Error('cdn')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function pdfLinesFromText(items) {
+    var groups = {};
+    items.forEach(function (it) {
+      if (!it.str || !it.str.trim()) return;
+      var yy = Math.round((it.transform ? it.transform[5] : 0) / 4) * 4;
+      if (!groups[yy]) groups[yy] = [];
+      groups[yy].push({ x: it.transform ? it.transform[4] : 0, s: it.str });
+    });
+    return Object.keys(groups).map(Number).sort(function (p, q) { return q - p; }).map(function (yy) {
+      return groups[yy].sort(function (p, q) { return p.x - q.x; })
+        .map(function (o) { return o.s; }).join(' ').replace(/\s+/g, ' ').trim();
+    }).filter(function (s) { return s.length > 1; });
+  }
+
+  function parseAmountToken(tok) {
+    var s = String(tok).replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+      .replace(/[^0-9.,-]/g, '');
+    if (!s) return 0;
+    s = s.replace(/,/g, '');
+    var v = parseFloat(s);
+    return isFinite(v) ? Math.round(Math.abs(v) * 100) / 100 : 0;
+  }
+
+  function parseLine(line) {
+    var m = line.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/) ||
+            line.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+    if (!m) return null;
+    var date = '';
+    if (m[1].length === 4) {
+      date = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    } else {
+      var yy = m[3].length === 2 ? ('20' + m[3]) : m[3];
+      date = yy + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    }
+    var rest = line.replace(m[0], ' ');
+    var nums = rest.match(/-?\d[\d.,]*\d|-?\d/g) || [];
+    var amount = 0, amtTok = '';
+    for (var i = nums.length - 1; i >= 0; i--) {
+      var v = parseAmountToken(nums[i]);
+      if (v > 0) { amount = v; amtTok = nums[i]; break; }
+    }
+    if (!amount) return null;
+    var desc = rest.replace(amtTok, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!desc) desc = 'مصروف من الملف';
+    return { date: date, amount: amount, desc: desc, cat: 'other', on: true };
+  }
+
+  function renderPdfPreview() {
+    if (!el.pdfPreview) return;
+    if (!pdfRows.length && !pdfUnreadable.length) { el.pdfPreview.innerHTML = ''; return; }
+    var html = '';
+    if (pdfRows.length) {
+      html += '<div class="pdf-tbl">';
+      pdfRows.forEach(function (r, i) {
+        html += '<div class="pdf-row' + (r.on ? '' : ' off') + '">' +
+          '<input type="checkbox" data-pdfon="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="اختار">' +
+          '<input type="text" class="pdf-date" data-pdfdate="' + i + '" value="' + esc(r.date) + '">' +
+          '<input type="text" class="pdf-desc" data-pdfdesc="' + i + '" value="' + esc(r.desc) + '">' +
+          '<input type="text" class="pdf-amt" data-pdfamt="' + i + '" value="' + r.amount + '">' +
+          '<select data-pdfcat="' + i + '">' + CATS.map(function (c) {
+            return '<option value="' + c.id + '"' + (c.id === r.cat ? ' selected' : '') + '>' + esc(c.short || c.name) + '</option>';
+          }).join('') + '</select>' +
+          '</div>';
+      });
+      html += '</div>';
+      html += '<button id="pdfImportBtn" class="primary" type="button">استورد المحدد (' + pdfRows.filter(function (r) { return r.on; }).length + ')</button>';
+    }
+    if (pdfUnreadable.length) {
+      html += '<p class="hint" style="margin:10px 0 4px"><b>سطور مش قادر أقراها (' + pdfUnreadable.length + '):</b></p>';
+      html += '<div class="pdf-bad">' + pdfUnreadable.slice(0, 40).map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') + '</div>';
+    }
+    el.pdfPreview.innerHTML = html;
+  }
+
+  function pdfImport() {
+    var added = 0, dup = 0;
+    pdfRows.forEach(function (r) {
+      if (!r.on) return;
+      if (!r.amount || r.amount <= 0 || !isISO(r.date)) return;
+      var exists = state.expenses.some(function (e) {
+        return e.date === r.date && Math.abs(e.amount - r.amount) < 0.01 && (e.note || '') === r.desc;
+      });
+      if (exists) { dup++; return; }
+      state.expenses.push({
+        id: uid(), amount: Math.round(r.amount * 100) / 100, cat: r.cat,
+        note: r.desc, date: r.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
+      });
+      added++;
+    });
+    persist();
+    renderAll();
+    pdfRows = [];
+    pdfUnreadable = [];
+    renderPdfPreview();
+    toast('اتسجل ' + added + ' مصروف' + (dup ? (' · ' + dup + ' كانوا موجودين') : '') + ' ✓');
+  }
+
+  if (el.pdfPreview) el.pdfPreview.addEventListener('click', function (ev) {
+    if (ev.target && ev.target.id === 'pdfImportBtn') pdfImport();
+  });
+  if (el.pdfPreview) el.pdfPreview.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (!t || !t.getAttribute) return;
+    var i;
+    if (t.getAttribute('data-pdfon') !== null) { i = +t.getAttribute('data-pdfon'); pdfRows[i].on = t.checked; renderPdfPreview(); }
+    else if (t.getAttribute('data-pdfcat') !== null) { i = +t.getAttribute('data-pdfcat'); pdfRows[i].cat = t.value; }
+    else if (t.getAttribute('data-pdfdate') !== null) { i = +t.getAttribute('data-pdfdate'); pdfRows[i].date = t.value.trim(); }
+    else if (t.getAttribute('data-pdfamt') !== null) { i = +t.getAttribute('data-pdfamt'); pdfRows[i].amount = parseAmountToken(t.value); }
+    else if (t.getAttribute('data-pdfdesc') !== null) { i = +t.getAttribute('data-pdfdesc'); pdfRows[i].desc = t.value.trim().slice(0, 80); }
+  });
+
+  if (el.pdfPickBtn && el.pdfFile) {
+    el.pdfPickBtn.addEventListener('click', function () { el.pdfFile.click(); });
+    el.pdfFile.addEventListener('change', function () {
+      var f = el.pdfFile.files && el.pdfFile.files[0];
+      if (!f) return;
+      pdfRows = []; pdfUnreadable = [];
+      renderPdfPreview();
+      if (el.pdfNote) el.pdfNote.textContent = 'بقرأ الملف...';
+      loadPdfJs().then(function (lib) {
+        return f.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; });
+      }).then(function (doc) {
+        var chain = Promise.resolve();
+        var lines = [];
+        for (var p = 1; p <= doc.numPages; p++) {
+          (function (pn) {
+            chain = chain.then(function () {
+              return doc.getPage(pn).then(function (pg) { return pg.getTextContent(); })
+                .then(function (tc) { lines = lines.concat(pdfLinesFromText(tc.items)); });
+            });
+          })(p);
+        }
+        return chain.then(function () { return lines; });
+      }).then(function (lines) {
+        var textLen = lines.join(' ').length;
+        if (textLen < 20) {
+          if (el.pdfNote) el.pdfNote.textContent = 'الملف ده صور مش نص (سكان)، فمش قادر أقرأ منه حاجة. صوّر الشاشة أو هات نسخة PDF فيها نص.';
+          return;
+        }
+        lines.forEach(function (ln) {
+          var row = parseLine(ln);
+          if (row) pdfRows.push(row);
+          else if (/\d/.test(ln) && ln.length > 4) pdfUnreadable.push(ln);
+        });
+        if (el.pdfNote) {
+          el.pdfNote.textContent = pdfRows.length
+            ? ('لقيت ' + pdfRows.length + ' سطر ممكن يكونوا مصروفات. راجعهم وعدّل اللي تحبه قبل الاستيراد.')
+            : 'مفيش سطور شكلها مصروفات في الملف.';
+        }
+        renderPdfPreview();
+      }).catch(function (err) {
+        if (el.pdfNote) el.pdfNote.textContent = (err && err.message === 'cdn')
+          ? 'مش قادر أحمّل قارئ الـ PDF (محتاج نت أول مرة). جرّب تاني وانت متصل.'
+          : 'حصلت مشكلة في قراءة الملف. جرّب ملف تاني.';
+      });
+    });
+  }
 
   /* ---------- العربية ---------- */
 
