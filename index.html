@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=38">
+<link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
 <header class="topbar">
@@ -113,6 +113,15 @@
         <span class="muted">دوس على شهر تروحله</span>
       </div>
       <div id="monthsList" class="mlist"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>استيراد PDF</h2><span class="muted">كشف بنك أو تقرير قديم</span></div>
+      <p class="hint" style="margin:-4px 0 10px">اختار ملف PDF، وأنا هطلّع منه سطور المصروفات وأعرضها قبل ما تتسجل. مفيش حاجة بتتسجل غير لما توافق.</p>
+      <button id="pdfPickBtn" class="ghost" type="button">استيراد PDF</button>
+      <input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
+      <p class="hint" id="pdfNote" style="margin:8px 0 0"></p>
+      <div id="pdfPreview"></div>
     </section>
 
     <section class="card">
@@ -373,6 +382,12 @@
     </section>
 
     <div id="limitsSlot"></div>
+
+    <section class="card">
+      <div class="card-head"><h2>تصدير PDF</h2><span class="muted" id="pdfMonthLbl"></span></div>
+      <p class="hint" style="margin:-4px 0 10px">تقرير الشهر اللي بتشوفه: الإجمالي، التصنيفات، الدخل والباقي، والعربية لو فيه بيانات.</p>
+      <button id="pdfBtn" class="primary" type="button">تصدير PDF</button>
+    </section>
   </section>
 
   <footer class="foot">
@@ -469,6 +484,6 @@
   </div>
 </div>
 
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
