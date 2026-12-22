@@ -251,6 +251,11 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
 .tabbar .ti{font-size:15px;line-height:1.1}
 .item.inc{background:#fff9ec;border-color:#f0dcb4}
 .item.inc .sub{color:#8a6d2f}
+.pdf-tbl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.pdf-row{display:grid;grid-template-columns:22px 74px 1fr 66px 74px;gap:6px;align-items:center;font-size:12px}
+.pdf-row.off{opacity:.45}
+.pdf-row input[type=text],.pdf-row select{min-height:34px;padding:4px 6px;font-size:12px;border-radius:9px}
+.pdf-bad{font-size:11.5px;color:var(--muted);max-height:150px;overflow:auto;border:1px dashed var(--line);border-radius:10px;padding:8px;line-height:1.5}
 .ms-val2{display:block;font-size:12px;font-weight:800;color:var(--brand-dark);margin-top:2px}
 .inc-amt{color:var(--brand-dark);font-weight:800}
 .tabbar .tab{font-size:10.5px;padding:5px 1px;gap:2px}
