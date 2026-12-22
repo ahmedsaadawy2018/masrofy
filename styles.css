@@ -251,6 +251,8 @@ input::placeholder,textarea::placeholder{color:#9aa8a5}
 .tabbar .ti{font-size:15px;line-height:1.1}
 .item.inc{background:#fff9ec;border-color:#f0dcb4}
 .item.inc .sub{color:#8a6d2f}
+.pdf-month{margin:10px 0 4px}
+.pdf-month select{width:100%;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:4px 8px}
 .pdf-tbl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .pdf-row{display:grid;grid-template-columns:22px 74px 1fr 66px 74px;gap:6px;align-items:center;font-size:12px}
 .pdf-row.off{opacity:.45}
