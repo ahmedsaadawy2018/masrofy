@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '41';
+  var VERSION = '42';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -2370,6 +2370,7 @@
 
   var pdfRows = [];
   var pdfUnreadable = [];
+  var pdfMonth = '';
 
   function loadPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -2494,6 +2495,16 @@
     if (!pdfRows.length && !pdfUnreadable.length) { el.pdfPreview.innerHTML = ''; return; }
     var html = '';
     if (pdfRows.length) {
+      var months = {};
+      months[viewMonth] = 1;
+      pdfRows.forEach(function (r) { if (r.date) months[r.date.slice(0, 7)] = 1; });
+      var keys = Object.keys(months).sort();
+      var target = pdfMonth && months[pdfMonth] ? pdfMonth : viewMonth;
+      html += '<div class="pdf-month"><label class="field-lbl" for="pdfMonthSel">هتتسجل في شهر</label>' +
+        '<select id="pdfMonthSel">' + keys.map(function (k) {
+          return '<option value="' + k + '"' + (k === target ? ' selected' : '') + '>' + esc(monthName(k)) + '</option>';
+        }).join('') + '</select>' +
+        '<p class="hint" style="margin:6px 0 0">تاريخ كل سطر زي ما هو في الملاحظة (مثال: 25-11)، والشهر اللي تختاره هنا هو اللي بيتحسب فيه.</p></div>';
       html += '<div class="pdf-tbl">';
       pdfRows.forEach(function (r, i) {
         html += '<div class="pdf-row' + (r.on ? '' : ' off') + '">' +
@@ -2518,31 +2529,41 @@
     el.pdfPreview.innerHTML = html;
   }
 
+  function pdfRowFor(r, target) {
+    var mk = target || viewMonth;
+    if (!isISO(r.date) || r.date.slice(0, 7) === mk) return { date: r.date, note: r.desc };
+    var p = r.date.split('-');
+    var day = Math.min(parseInt(p[2], 10), daysInMonth(mk));
+    return { date: mk + '-' + ('0' + day).slice(-2), note: p[2] + '-' + p[1] + ' ' + r.desc };
+  }
+
   function pdfImport() {
     var added = 0, addedInc = 0, dup = 0;
     state.incomes = state.incomes || [];
+    var target = pdfMonth || viewMonth;
     pdfRows.forEach(function (r) {
       if (!r.on) return;
       if (!r.amount || r.amount <= 0 || !isISO(r.date)) return;
+      var placed = pdfRowFor(r, target);
       var amt = Math.round(r.amount * 100) / 100;
       if (r.type === 'income') {
         var dupInc = state.incomes.some(function (x) {
-          return x.date === r.date && Math.abs(x.amount - amt) < 0.01 && (x.note || '') === r.desc;
+          return x.date === placed.date && Math.abs(x.amount - amt) < 0.01 && (x.note || '') === placed.note;
         });
         if (dupInc) { dup++; return; }
         state.incomes.push({
-          id: uid(), amount: amt, label: 'أخرى', note: r.desc, date: r.date, created: Date.now()
+          id: uid(), amount: amt, label: 'أخرى', note: placed.note, date: placed.date, created: Date.now()
         });
         addedInc++;
         return;
       }
       var exists = state.expenses.some(function (e) {
-        return e.date === r.date && Math.abs(e.amount - amt) < 0.01 && (e.note || '') === r.desc;
+        return e.date === placed.date && Math.abs(e.amount - amt) < 0.01 && (e.note || '') === placed.note;
       });
       if (exists) { dup++; return; }
       state.expenses.push({
         id: uid(), amount: amt, cat: r.cat,
-        note: r.desc, date: r.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
+        note: placed.note, date: placed.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
       });
       added++;
     });
@@ -2565,7 +2586,8 @@
     var t = ev.target;
     if (!t || !t.getAttribute) return;
     var i;
-    if (t.getAttribute('data-pdfon') !== null) { i = +t.getAttribute('data-pdfon'); pdfRows[i].on = t.checked; renderPdfPreview(); }
+    if (t.id === 'pdfMonthSel') { pdfMonth = t.value; renderPdfPreview(); }
+    else if (t.getAttribute('data-pdfon') !== null) { i = +t.getAttribute('data-pdfon'); pdfRows[i].on = t.checked; renderPdfPreview(); }
     else if (t.getAttribute('data-pdfcat') !== null) { i = +t.getAttribute('data-pdfcat'); pdfRows[i].cat = t.value; }
     else if (t.getAttribute('data-pdfdate') !== null) { i = +t.getAttribute('data-pdfdate'); pdfRows[i].date = t.value.trim(); }
     else if (t.getAttribute('data-pdfamt') !== null) { i = +t.getAttribute('data-pdfamt'); pdfRows[i].amount = parseAmountToken(t.value); }
@@ -2577,7 +2599,7 @@
     el.pdfFile.addEventListener('change', function () {
       var f = el.pdfFile.files && el.pdfFile.files[0];
       if (!f) return;
-      pdfRows = []; pdfUnreadable = [];
+      pdfRows = []; pdfUnreadable = []; pdfMonth = viewMonth;
       renderPdfPreview();
       if (el.pdfNote) el.pdfNote.textContent = 'بقرأ الملف...';
       loadPdfJs().then(function (lib) {
