@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '43';
+  var VERSION = '44';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -2468,6 +2468,10 @@
           if (sarf > 0) return { type: 'expense', date: date, amount: sarf, desc: desc, cat: mapCategory(desc), on: true };
           if (qabd > 0) return { type: 'income', date: date, amount: qabd, desc: desc, cat: 'other', on: true };
           return null;
+        }
+        if (vals.length === 1 && vals[0] > 0) {
+          if (!desc) desc = 'مصروف من الملف';
+          return { type: 'expense', date: date, amount: vals[0], desc: desc, cat: mapCategory(desc), on: true };
         }
       }
     }
