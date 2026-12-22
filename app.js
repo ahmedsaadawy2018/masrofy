@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '39';
+  var VERSION = '40';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -2304,7 +2304,8 @@
     objs.push('<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>');
 
     pushStr('%PDF-1.4\n');
-    var bin = [];
+    addObj(1, objs[0]);
+    addObj(2, objs[1]);
     function addObj(idx, dict, streamBytes) {
       offs[idx] = len;
       pushStr(idx + ' 0 obj\n' + dict + '\n');
