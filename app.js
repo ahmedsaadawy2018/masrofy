@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '42';
+  var VERSION = '43';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -2411,6 +2411,13 @@
     return isFinite(v) ? Math.round(Math.abs(v) * 100) / 100 : 0;
   }
 
+  function arLogical(seg) {
+    var s = String(seg || '');
+    try { s = s.normalize('NFKC'); } catch (e) {}
+    var letters = s.replace(/[^\u0621-\u064A]/g, '');
+    return letters.split('').reverse().join('');
+  }
+
   function normAr(s) {
     return String(s || '')
       .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
@@ -2435,13 +2442,13 @@
     return 'other';
   }
 
-  var PDF_SKIP = ['رقم التقرير', 'اسم الحساب', 'إسم الحساب', 'تاريخ إصدار', 'المتبقي', 'مجموع المقبوضات',
-    'مجموع المصروفات', 'تقرير للفترة', 'أنشئت بواسطة', 'الرصيد', 'الشرح', 'التاريخ', 'عهدتي'];
+  var PDF_SKIP = ['رقمالتقرير', 'اسمالحساب', 'تاريخاصدار', 'المتبقي', 'مجموعالمقبوضات',
+    'مجموعالمصروفات', 'تقريرللفترة', 'انشئتبواسطة', 'الرصيد', 'الشرح', 'التاريخ', 'عهدتي'];
 
   function parseLine(line) {
-    var nrm = normAr(line);
+    var key = normAr(arLogical(line)).replace(/ /g, '');
     for (var s = 0; s < PDF_SKIP.length; s++) {
-      if (nrm.indexOf(normAr(PDF_SKIP[s])) > -1) return null;
+      if (key.indexOf(normAr(PDF_SKIP[s])) > -1) return null;
     }
     var dm = line.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
     if (dm) {
@@ -2450,7 +2457,8 @@
       var after = line.slice(line.indexOf(dm[0]) + dm[0].length);
       var nums = (before.match(/-?\d[\d,]*(\.\d+)?/g) || []).map(function (t) { return parseAmountToken(t); });
       var signed = before.match(/-\s*\d[\d,]*(\.\d+)?/g) || [];
-      var desc = after.replace(/[^\u0600-\u06FF\w\s]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      var desc = arLogical(after) || arLogical(before) || '';
+      desc = desc.slice(0, 80);
       if (nums.length >= 2) {
         var vals = nums.slice();
         if (signed.length && Math.abs(parseAmountToken(signed[0])) === vals[0]) vals = vals.slice(1);
