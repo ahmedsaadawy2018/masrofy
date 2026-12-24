@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '45';
+  var VERSION = '46';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -181,6 +181,11 @@
   };
 
   var state = load();
+  var catTouched = false, suggestTimer = null;
+  function hideCatSuggest() {
+    var h = document.getElementById('catSuggest');
+    if (h) { h.hidden = true; h.textContent = ''; }
+  }
   var viewMonth = todayISO().slice(0, 7);
   var editingId = null;
   var selectedCat = CATS[0].id;
@@ -1407,6 +1412,9 @@
 
   function resetForm(keepCat) {
     editingId = null;
+    catTouched = false;
+    if (suggestTimer) clearTimeout(suggestTimer);
+    hideCatSuggest();
     el.amount.value = '';
     el.note.value = '';
     autoGrow();
@@ -1664,6 +1672,8 @@
     var b = ev.target.closest('[data-cat]');
     if (!b) return;
     selectedCat = b.getAttribute('data-cat');
+    catTouched = true;
+    hideCatSuggest();
     renderChips();
   });
 
@@ -2468,6 +2478,37 @@
     return 'other';
   }
 
+  function noteTokens(s) {
+    var n = normAr(s);
+    return n.split(/[^\u0621-\u064A0-9a-z]+/).filter(function (w) { return w.length >= 3; });
+  }
+
+  function bestHistoryMatch(text) {
+    var toks = noteTokens(text);
+    if (!toks.length) return null;
+    var best = null, bestScore = 0;
+    var pool = state.expenses || [];
+    for (var i = 0; i < pool.length; i++) {
+      var e = pool[i];
+      if (!e || !e.note) continue;
+      var pt = noteTokens(e.note);
+      if (!pt.length) continue;
+      var hit = 0;
+      for (var k = 0; k < toks.length; k++) { if (pt.indexOf(toks[k]) > -1) hit++; }
+      if (!hit) continue;
+      var score = hit / Math.min(toks.length, pt.length);
+      if (score > bestScore + 0.0001 || (Math.abs(score - bestScore) < 0.0001 && best && e.date > best.date)) {
+        bestScore = score; best = e;
+      }
+    }
+    return bestScore >= 0.75 ? best : null;
+  }
+
+  function historyCat(text) {
+    var m = bestHistoryMatch(text);
+    return m ? m.cat : null;
+  }
+
   var PDF_SKIP = ['رقمالتقرير', 'اسمالحساب', 'تاريخاصدار', 'المتبقي', 'مجموعالمقبوضات',
     'مجموعالمصروفات', 'تقريرللفترة', 'انشئتبواسطة', 'الرصيد', 'الشرح', 'التاريخ', 'عهدتي'];
 
@@ -2491,13 +2532,13 @@
         if (!desc) desc = 'مصروف من الملف';
         if (vals.length >= 2) {
           var sarf = vals[0], qabd = vals[1];
-          if (sarf > 0) return { type: 'expense', date: date, amount: sarf, desc: desc, cat: mapCategory(desc), on: true };
+          if (sarf > 0) return { type: 'expense', date: date, amount: sarf, desc: desc, cat: historyCat(desc) || mapCategory(desc), on: true };
           if (qabd > 0) return { type: 'income', date: date, amount: qabd, desc: desc, cat: 'other', on: true };
           return null;
         }
         if (vals.length === 1 && vals[0] > 0) {
           if (!desc) desc = 'مصروف من الملف';
-          return { type: 'expense', date: date, amount: vals[0], desc: desc, cat: mapCategory(desc), on: true };
+          return { type: 'expense', date: date, amount: vals[0], desc: desc, cat: historyCat(desc) || mapCategory(desc), on: true };
         }
       }
     }
@@ -2525,7 +2566,7 @@
     if (!amount) return null;
     var desc = rest.replace(amtTok, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!desc) desc = 'مصروف من الملف';
-    return { type: 'expense', date: date, amount: amount, desc: desc, cat: mapCategory(desc), on: true };
+    return { type: 'expense', date: date, amount: amount, desc: desc, cat: historyCat(desc) || mapCategory(desc), on: true };
   }
 
   function renderPdfPreview() {
@@ -2803,6 +2844,22 @@
   loadPrices();
 
   el.note.addEventListener('input', autoGrow);
+  el.note.addEventListener('input', function () {
+    if (suggestTimer) clearTimeout(suggestTimer);
+    suggestTimer = setTimeout(function () {
+      if (catTouched || editingId) { hideCatSuggest(); return; }
+      var m = bestHistoryMatch(el.note.value);
+      if (!m || m.cat === selectedCat) { hideCatSuggest(); return; }
+      selectedCat = m.cat;
+      renderChips();
+      var hint = document.getElementById('catSuggest');
+      if (hint) {
+        var c = catById(m.cat);
+        hint.innerHTML = 'اقتراح من كلامك قبل كده: <b>' + esc(c.short || c.name) + '</b> · دوس على تصنيف تاني لو مش صح';
+        hint.hidden = false;
+      }
+    }, 220);
+  });
   autoGrow();
   if (el.updateBar) el.updateBar.addEventListener('click', hardUpdate);
   if (el.hardUpdate) el.hardUpdate.addEventListener('click', hardUpdate);
