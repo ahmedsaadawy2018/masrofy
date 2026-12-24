@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '46';
+  var VERSION = '47';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -983,8 +983,12 @@
   /* ---------- render ---------- */
 
   function renderChips() {
+    var limAll = state.limits || {};
     el.catChips.innerHTML = CATS.map(function (c) {
-      return '<button type="button" class="cat" data-cat="' + c.id + '" aria-pressed="' +
+      var L = limAll[c.id];
+      var ratio = L > 0 ? catSpent(viewMonth, c.id) / L : 0;
+      var cls = 'cat' + (ratio >= 1 ? ' over' : (ratio >= 0.85 ? ' near' : ''));
+      return '<button type="button" class="' + cls + '" data-cat="' + c.id + '" aria-pressed="' +
         (c.id === selectedCat ? 'true' : 'false') + '" aria-label="' + esc(c.name) + '">' +
         '<span class="em">' + c.em + '</span>' + esc(c.short || c.name) + '</button>';
     }).join('');
@@ -1490,11 +1494,17 @@
     renderAll();
     var lim = (state.limits || {})[selectedCat];
     var spentNow = catSpent(savedMonth, selectedCat);
-    var crossed = lim && spentNow > lim && (spentNow - amount) <= lim;
-    if (crossed) {
+    if (lim > 0) {
       var cc = catById(selectedCat);
-      toast('⚠️ عدّيت حد ' + (cc.short || cc.name) + ': ' + fmt(spentNow) + ' من ' + fmt(lim) + ' ج.م', true);
-      return;
+      var left = Math.round((lim - spentNow) * 100) / 100;
+      if (spentNow > lim) {
+        toast('⚠️ عدّيت حد ' + (cc.short || cc.name) + ' بـ ' + fmt(Math.abs(left)) + ' ج.م · الحد ' + fmt(lim), true);
+        return;
+      }
+      if (spentNow >= lim * 0.85) {
+        toast('⚠️ قربت من حد ' + (cc.short || cc.name) + ' · فاضل ' + fmt(left) + ' ج.م من ' + fmt(lim), true);
+        return;
+      }
     }
     toast(savedMonth === thisMonth()
       ? ('تم تسجيل ' + fmt(amount) + ' ج.م ✓')
@@ -1667,6 +1677,15 @@
   }
 
   /* ---------- events ---------- */
+
+  document.addEventListener('click', function (ev) {
+    var s = ev.target.closest ? ev.target.closest('[data-suggestcat]') : null;
+    if (!s) return;
+    selectedCat = s.getAttribute('data-suggestcat');
+    catTouched = true;
+    hideCatSuggest();
+    renderChips();
+  });
 
   el.catChips.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-cat]');
@@ -2850,12 +2869,10 @@
       if (catTouched || editingId) { hideCatSuggest(); return; }
       var m = bestHistoryMatch(el.note.value);
       if (!m || m.cat === selectedCat) { hideCatSuggest(); return; }
-      selectedCat = m.cat;
-      renderChips();
       var hint = document.getElementById('catSuggest');
       if (hint) {
         var c = catById(m.cat);
-        hint.innerHTML = 'اقتراح من كلامك قبل كده: <b>' + esc(c.short || c.name) + '</b> · دوس على تصنيف تاني لو مش صح';
+        hint.innerHTML = 'اقتراح من كلامك قبل كده: <button type="button" class="suggest-chip" data-suggestcat="' + esc(m.cat) + '">' + c.em + ' ' + esc(c.short || c.name) + '</button>';
         hint.hidden = false;
       }
     }, 220);
