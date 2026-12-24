@@ -475,3 +475,16 @@ input:focus,textarea:focus,select:focus{box-shadow:var(--ring)}
   .cat.near::after{background:#f0b45a}
   .cat.over::after{background:#ff9a8c}
 }
+
+/* v48: تذكير آخر الشهر بتصدير تقرير الشهر اللي خلص (يتقفل وما يزنش) */
+.mep{display:flex;flex-direction:column;gap:10px;border-color:#cfe7e2;background:linear-gradient(180deg,#f2faf8,#ecf6f3)}
+.mep[hidden]{display:none}
+.mep-body{display:flex;flex-direction:column;gap:2px}
+.mep-body b{font-size:15.5px;letter-spacing:-.2px}
+.mep-body .muted{font-size:12.5px}
+.mep-actions{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.mep-actions .primary{margin-top:0;min-height:48px;font-size:15px}
+.mep-actions .ghost{margin-top:0;min-height:48px;width:auto;padding:0 16px}
+@media (prefers-color-scheme:dark){
+  .mep{background:#14302b;border-color:#21443d}
+}
