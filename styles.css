@@ -460,3 +460,18 @@ input:focus,textarea:focus,select:focus{box-shadow:var(--ring)}
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
 }
+
+/* v47: اقتراح تصنيف بيتداس + علامة هادية على التصنيف القريب من حده */
+#catSuggest{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.suggest-chip{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:4px 12px;border:1px solid #bfe0da;
+  border-radius:999px;background:var(--brand-soft);color:var(--brand-dark);font:inherit;font-size:13px;font-weight:800;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.suggest-chip:active{transform:scale(.97)}
+.cat{position:relative}
+.cat.near::after,.cat.over::after{content:"";position:absolute;top:7px;inset-inline-end:7px;width:6px;height:6px;border-radius:99px;background:#d97706}
+.cat.over::after{background:#c0392b}
+@media (prefers-color-scheme:dark){
+  .suggest-chip{background:#14302b;border-color:#21443d;color:#9de8dd}
+  .cat.near::after{background:#f0b45a}
+  .cat.over::after{background:#ff9a8c}
+}
