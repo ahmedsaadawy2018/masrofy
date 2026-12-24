@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '44';
+  var VERSION = '45';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -562,6 +562,26 @@
     };
   }
 
+  function latestFillSummary() {
+    var rows = carFillRows();
+    var newest = rows.length ? rows[0] : null;
+    var newestState = newest ? fillDistance(newest.d, newest.exp.date).state : null;
+    var completed = null;
+    for (var i = 0; i < rows.length; i++) {
+      var dist = fillDistance(rows[i].d, rows[i].exp.date);
+      if (rows[i].d && rows[i].d.litres > 0 && dist.state === 'ok' && dist.km > 0) {
+        completed = { row: rows[i], dist: dist };
+        break;
+      }
+    }
+    return { newest: newest, newestState: newestState, completed: completed };
+  }
+
+  function fillCpk(exp, dist) {
+    if (!dist || dist.state !== 'ok' || !(dist.km > 0)) return null;
+    return Math.round(exp.amount / dist.km * 100) / 100;
+  }
+
   function fillConsumption(d, dist) {
     if (!d || !(d.litres > 0) || !dist || dist.state !== 'ok') return { text: '', ok: false };
     return { text: Math.round(d.litres / dist.km * 100 * 10) / 10 + ' لتر/100كم', ok: true };
@@ -613,19 +633,24 @@
     if (el.carMonthLabel) el.carMonthLabel.textContent = monthName(mk);
     if (el.carSpend) el.carSpend.textContent = fmt(spend.total);
     if (el.carCount) el.carCount.textContent = String(spend.count);
-    if (el.carAvg) el.carAvg.textContent = st.avg === null ? 'محتاج كيلومترات' : (st.avg + ' لتر/100كم');
-    if (el.carCpk) el.carCpk.textContent = st.cpk === null ? 'محتاج كيلومترات' : (fmt(st.cpk) + ' ج.م/كم');
+    var lf = latestFillSummary();
+    var lfWaiting = !!(lf.newest && lf.newestState === 'waiting');
+    var lfDone = lf.completed;
+    var lfCons = lfDone ? Math.round(lfDone.row.d.litres / lfDone.dist.km * 100 * 10) / 10 : null;
+    var lfCpk = lfDone ? fillCpk(lfDone.row.exp, lfDone.dist) : null;
+    if (el.carAvg) el.carAvg.textContent = lfWaiting ? 'مستني التفويلة الجاية' : (lfDone ? (lfCons + ' لتر/100كم') : 'محتاج كيلومترات');
+    if (el.carCpk) el.carCpk.textContent = lfWaiting ? 'مستني التفويلة الجاية' : (lfDone ? (fmt(lfCpk) + ' ج.م/كم') : 'محتاج كيلومترات');
     if (el.carOdo) el.carOdo.textContent = odo > 0 ? (fmt(odo) + ' كم') : '-';
     if (el.carKmMonth) el.carKmMonth.textContent = km === null ? '-' : (fmt(km) + ' كم');
     if (el.carAvgNote) {
       var noteTxt;
-      if (st.avg === null) {
-        noteTxt = 'مفيش تفويلة اتقفلت بقراءة اللي بعدها. سجّل التفويلة الجاية عشان أحسب المسافة والاستهلاك.';
+      if (lfDone) {
+        noteTxt = (lfWaiting ? 'آخر تفويلة مقفولة: ' : 'آخر تفويلة: ') +
+          labelDate(lfDone.row.exp.date) + ' · ' + fmt(lfDone.dist.km) + ' كم';
+        if (lfWaiting) noteTxt += ' · ' + lfCons + ' لتر/100كم · ' + fmt(lfCpk) + ' ج.م/كم';
+        noteTxt += '.';
       } else {
-        noteTxt = 'الاستهلاك وتكلفة الكيلو على ' + fmt(st.km) + ' كم في ' + st.n + ' تفويلة.';
-      }
-      if (st.skipped > 0) {
-        noteTxt += ' و' + st.skipped + ' تفويلة مستبعدة من المتوسط (بياناتها ناقصة).';
+        noteTxt = 'مفيش تفويلة اتقفلت بقراءة اللي بعدها. سجّل التفويلة الجاية عشان أحسب المسافة والاستهلاك.';
       }
       el.carAvgNote.textContent = noteTxt;
     }
@@ -676,7 +701,8 @@
         } else if (dist.state === 'bad') {
           tail = 'قراءة اللي بعدها أقل (' + fmt(dist.nextOdo) + ') — مستبعدة';
         } else {
-          tail = fmt(dist.km) + ' كم · ' + cons.text;
+          var rowCpk = fillCpk(x, dist);
+          tail = fmt(dist.km) + ' كم · ' + cons.text + (rowCpk === null ? '' : ' · ' + fmt(rowCpk) + ' ج.م/كم');
         }
         return '<li class="item' + (dist.state === 'ok' && d && d.litres > 0 ? '' : ' inc') + '" data-fillid="' + esc(x.id) + '">' +
           '<span class="em">⛽</span>' +
