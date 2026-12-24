@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '47';
+  var VERSION = '48';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -1390,7 +1390,27 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); }
+  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
+
+  function meDismissed() {
+    try { return localStorage.getItem('masrofy_me_dismiss') || ''; } catch (e) { return ''; }
+  }
+
+  function monthEndPrompt() {
+    var box = document.getElementById('monthEndPrompt');
+    if (!box) return;
+    var mk = shiftMonth(thisMonth(), -1);
+    var n = 0;
+    for (var i = 0; i < state.expenses.length; i++) if (state.expenses[i].date.slice(0, 7) === mk) n++;
+    if (!n || meDismissed() === mk) { box.hidden = true; return; }
+    box.innerHTML = '<div class="mep-body"><b>شهر ' + esc(monthName(mk)) + ' خلص</b>' +
+      '<span class="muted">' + n + ' مصروف مسجلين · تحب تصدّر تقريره؟</span></div>' +
+      '<div class="mep-actions">' +
+      '<button type="button" class="primary mep-go" data-mep="' + esc(mk) + '">صدّر تقرير ' + esc(monthName(mk)) + '</button>' +
+      '<button type="button" class="ghost mep-no" data-mepno="' + esc(mk) + '">مش دلوقتي</button>' +
+      '</div>';
+    box.hidden = false;
+  }
 
   /* ---------- form ---------- */
 
@@ -1679,6 +1699,22 @@
   /* ---------- events ---------- */
 
   document.addEventListener('click', function (ev) {
+    var go = ev.target.closest ? ev.target.closest('[data-mep]') : null;
+    if (go) {
+      var mk = go.getAttribute('data-mep');
+      try { localStorage.setItem('masrofy_me_dismiss', mk); } catch (e) {}
+      viewMonth = mk;
+      renderAll();
+      exportPdf();
+      monthEndPrompt();
+      return;
+    }
+    var no = ev.target.closest ? ev.target.closest('[data-mepno]') : null;
+    if (no) {
+      try { localStorage.setItem('masrofy_me_dismiss', no.getAttribute('data-mepno')); } catch (e) {}
+      monthEndPrompt();
+      return;
+    }
     var s = ev.target.closest ? ev.target.closest('[data-suggestcat]') : null;
     if (!s) return;
     selectedCat = s.getAttribute('data-suggestcat');
