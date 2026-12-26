@@ -430,6 +430,15 @@
       <p class="hint" style="margin:-4px 0 10px">تقرير الشهر اللي بتشوفه: الإجمالي، التصنيفات، الدخل والباقي، والعربية لو فيه بيانات.</p>
       <button id="pdfBtn" class="primary" type="button">تصدير PDF</button>
     </section>
+    <section class="card" id="recoveryPanel">
+      <div class="card-head"><h2>♻️ سلة المحذوفات والاسترجاع</h2><span class="muted">على الجهاز فقط</span></div>
+      <p class="hint">بنحتفظ بالسجلات المحذوفة وآخر نسخة من السجلات قبل الحذف على الجهاز ده لحد ما تمسحهم بنفسك. الاسترجاع بيضيف الناقص فقط، مش بيرجع التعديلات ولا بيستبدل السجلات الموجودة. الملفات القديمة المحذوفة قبل التحديث مش ممكن استرجاعها من هنا. مسح بيانات المتصفح بيمسح النسخ دي كمان.</p>
+      <p class="hint" id="recoveryInfo">الحماية مش متاحة لو ملف الاسترجاع ما اتحملش.</p>
+      <button id="recoveryBackup" class="ghost ghost-primary" type="button" disabled>استرجاع الناقص من آخر نسخة محلية</button>
+      <div id="recoveryList"></div>
+      <button id="recoveryClear" class="ghost" type="button" disabled>مسح السلة والنسخة نهائيًا</button>
+      <p id="recoveryStatus" role="status" aria-live="polite"></p>
+    </section>
   </section>
 
   <footer class="foot">
@@ -572,6 +581,7 @@
   </div>
 </div>
 
+<script src="recovery.js?v=51"></script>
 <script src="app.js?v=51"></script>
 <script src="maps.js?v=51"></script>
 </body>
