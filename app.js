@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '48';
+  var VERSION = '49';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -848,6 +848,100 @@
     return Math.round(t * 100) / 100;
   }
 
+  // التخطيط محلي بالكامل: الحساب بيتعمل من السجل الحالي بدون أي اتصال بالبنك.
+  // القيم بالسنت/القرش داخل الحساب لتفادي أخطاء التقريب.
+  function computeMonthPlan(mk, today, expenses, incomes, recurring, goal) {
+    if (mk !== today.slice(0, 7)) return null;
+    var parts = mk.split('-');
+    var dim = new Date(Number(parts[0]), Number(parts[1]), 0).getDate();
+    var elapsed = Number(today.slice(8, 10));
+    var daysLeft = dim - elapsed + 1;
+    function cents(n) { return Math.max(0, Math.round(Number(n || 0) * 100)); }
+    function add(a, b) { return a + cents(b); }
+    function sameMonth(x) { return x && typeof x.date === 'string' && x.date.slice(0, 7) === mk; }
+    var income = 0, futureIncome = 0, spent = 0, planned = 0, fixedDue = 0;
+    var saved = 0, futureSaved = 0, flexible = 0, recordedRec = Object.create(null);
+    (incomes || []).forEach(function (x) {
+      if (!sameMonth(x)) return;
+      if (x.date <= today) income = add(income, x.amount);
+      else futureIncome = add(futureIncome, x.amount);
+    });
+    (expenses || []).forEach(function (x) {
+      if (!sameMonth(x)) return;
+      if (x.rec) recordedRec[x.rec] = true;
+      if (x.date <= today) {
+        spent = add(spent, x.amount);
+        if (x.cat === 'saving') saved = add(saved, x.amount);
+        else if (!x.rec) flexible = add(flexible, x.amount);
+      } else {
+        planned = add(planned, x.amount);
+        if (x.cat === 'saving') futureSaved = add(futureSaved, x.amount);
+      }
+    });
+    (recurring || []).forEach(function (r) {
+      if (!r || r.on === false || (r.from && r.from > mk) || recordedRec[r.id]) return;
+      // المتكرر اللي متسجلش في الشهر ده لسه التزام، حتى لو موعده عدّى.
+      fixedDue = add(fixedDue, r.amount);
+      if (r.cat === 'saving') futureSaved = add(futureSaved, r.amount);
+    });
+    var committed = planned + fixedDue;
+    var saveReserve = Math.max(0, cents(goal) - saved - futureSaved);
+    var available = income - spent - committed - saveReserve;
+    var expected = spent + committed + saveReserve +
+      Math.round(flexible / Math.max(1, elapsed) * Math.max(0, dim - elapsed));
+    return {
+      income: income / 100, futureIncome: futureIncome / 100,
+      spent: spent / 100, planned: planned / 100, fixedDue: fixedDue / 100,
+      committed: committed / 100, saveReserve: saveReserve / 100,
+      available: available / 100, daysLeft: daysLeft,
+      safeDaily: income > 0 ? Math.max(0, Math.floor(available / daysLeft)) / 100 : null,
+      expected: expected / 100,
+      expectedGap: income > 0 ? (income - expected) / 100 : null,
+      flexible: flexible / 100
+    };
+  }
+
+  function planForCurrentMonth() {
+    return computeMonthPlan(viewMonth, todayISO(), state.expenses, state.incomes, state.recurring, goalAmount());
+  }
+
+  function renderBudgetPlan() {
+    var slot = document.getElementById('budgetPlan');
+    if (!slot) return;
+    var plan = planForCurrentMonth();
+    slot.hidden = !plan;
+    if (!plan) return;
+    var bad = plan.income > 0 && plan.available < 0;
+    var money = function (n) { return fmt(n) + ' ج.م'; };
+    var rows = [
+      ['الدخل المسجل حتى اليوم', plan.income],
+      ['المصروفات المسجلة', plan.spent],
+      ['مصروفات والتزامات لسه مستحقة', plan.committed],
+      ['المتبقي من هدف الادخار للحجز', plan.saveReserve]
+    ];
+    var summary = plan.safeDaily === null
+      ? '<p class="bp-number">سجّل دخلك أولًا</p><p class="bp-caption">مش هنحسب حد الصرف قبل ما يبقى دخل الشهر مسجل.</p>'
+      : '<p class="bp-number' + (bad ? ' bp-bad' : '') + '">' + money(plan.safeDaily) +
+        ' <small>في اليوم</small></p>' +
+        '<p class="bp-caption">' + (bad
+          ? 'فيه عجز ' + money(-plan.available) + ' بعد حجز الالتزامات والادخار.'
+          : 'متبقي للصرف ' + money(plan.available) + ' موزعة على ' + plan.daysLeft + ' يوم (شامل النهارده).') + '</p>';
+    var detail = rows.map(function (r) {
+      return '<div class="bp-row"><span>' + r[0] + '</span><b>' + money(r[1]) + '</b></div>';
+    }).join('');
+    var forecast = plan.income > 0
+      ? '<p class="bp-caption' + (plan.expectedGap < 0 ? ' bp-bad' : '') + '">' +
+        (plan.expectedGap < 0 ? 'على المعدل الحالي ممكن تتجاوز الدخل بـ ' + money(-plan.expectedGap)
+         : 'على المعدل الحالي ممكن يتبقى ' + money(plan.expectedGap)) + '.</p>'
+      : '';
+    slot.innerHTML = '<div class="card-head"><h2>ميزانية الصرف اليومية</h2><span class="muted">💡 ' +
+      monthName(viewMonth) + '</span></div>' + summary +
+      '<div class="bp-forecast"><span>تقدير المصروفات والادخار لنهاية الشهر</span><b>' + money(plan.expected) + '</b></div>' + forecast +
+      '<details class="bp-details"><summary>تفاصيل الحساب</summary>' + detail +
+      (plan.futureIncome > 0 ? '<p class="hint">دخل مسجل بتاريخ بعد النهارده، مش محسوب كمتاح: ' + money(plan.futureIncome) + '.</p>' : '') +
+      '<p class="hint">التقدير على أساس متوسط المصروفات غير المتكررة المسجلة، مع حجز الالتزامات وهدف الادخار المتبقي. الأرقام مبنية فقط على اللي سجّلته، ومش رصيد حسابك البنكي.</p></details>';
+  }
+
   function renderIncome() {
     var mk = viewMonth;
     var list = (state.incomes || []).filter(function (x) { return x.date.slice(0, 7) === mk; })
@@ -1232,11 +1326,12 @@
 
     if (days > 0 && now.total > 0) {
       var perDay = now.total / days;
-      var projected = perDay * dim;
+      var activePlan = planForCurrentMonth();
+      var projected = activePlan ? activePlan.expected : perDay * dim;
       cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2>' +
         '<span class="muted">يوم ' + days + ' من ' + dim + '</span></div>' +
         '<p class="rp-big">' + fmt(Math.round(perDay)) + ' ج.م في اليوم</p>' +
-        '<p class="rp-line">على المعدل ده، ' + name + ' هيقفل على <b>' + fmt(Math.round(projected)) + ' ج.م</b>.</p>' +
+        '<p class="rp-line">' + (activePlan ? 'تقدير المصروفات والادخار لنهاية ' + name + ' مع الالتزامات ' : 'على المعدل ده، ' + name + ' هيقفل على ') + '<b>' + fmt(Math.round(projected)) + ' ج.م</b>.</p>' +
         '</section>');
     } else if (days > 0) {
       cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2></div>' +
@@ -1390,7 +1485,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
+  function renderAll() { renderTotals(); renderBudgetPlan(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
 
   function meDismissed() {
     try { return localStorage.getItem('masrofy_me_dismiss') || ''; } catch (e) { return ''; }
