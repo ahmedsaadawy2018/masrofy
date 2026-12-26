@@ -503,3 +503,27 @@ input:focus,textarea:focus,select:focus{box-shadow:var(--ring)}
 .bp-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:7px 0;font-size:13px;flex-wrap:wrap}
 .bp-details .hint{margin:10px 0 0;font-size:12px}
 @media(prefers-color-scheme:dark){.bp-bad{color:#ff9a8c}.bp-number:not(.bp-bad){color:#78dfbd}}
+
+/* Maintenance schedule */
+.maintenance-reminder{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.maintenance-reminder:last-child{border-bottom:0}
+.maintenance-reminder strong{font-size:var(--fs-body)}
+.maintenance-reminder small{font-size:var(--fs-sub);color:var(--muted)}
+.maintenance-status{display:inline-block;max-width:50%;padding:5px 8px;border-radius:9px;font-size:12px;line-height:1.55;background:var(--surface2);color:var(--ink);text-align:center}
+.maintenance-status.overdue,.maintenance-status.due{background:#fce7e7;color:#8e241c}
+.maintenance-status.near{background:#fef1d5;color:#815000}
+.maintenance-status.later{background:#e3f5ea;color:#1c6844}
+.maintenance-interval{margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.maintenance-interval summary{cursor:pointer;color:var(--brand-dark);font-weight:600;padding:4px 0}
+.maintenance-interval[open] summary{margin-bottom:10px}
+.service-actions{display:grid;justify-items:center;gap:6px}
+.service-edit{border:1px solid var(--line);background:var(--surface2);color:var(--brand-dark);min-height:44px;min-width:34px;border-radius:10px;font:inherit;cursor:pointer}
+.maintenance-cancel{width:100%;margin-top:8px}
+.maintenance-cancel[hidden]{display:none}
+
+/* Mobile navigation and quick fuel card */
+.fuel-preview{margin-top:14px;padding:12px;border-radius:14px;background:var(--brand-soft);color:var(--ink)}
+.fuel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fuel-grid div{padding:6px 0;display:flex;flex-direction:column;gap:3px}.fuel-grid div:last-child{grid-column:1/-1;border-top:1px solid var(--line)}.fuel-grid span{font-size:12px;color:var(--muted)}.fuel-grid b{font-size:20px;line-height:1.3;color:var(--brand);font-variant-numeric:tabular-nums}.fuel-details summary{color:var(--brand);font-weight:700;min-height:38px;cursor:pointer}.fuel-details>div{margin-top:10px}.fuel-details .ghost{margin-top:7px}
+.tabbar .tab{min-height:49px;font-size:12px;gap:2px}.tabbar .ti{font-size:18px}.tab .tl{white-space:normal;text-align:center;overflow:visible;line-height:1.2}
+@media(max-width:600px){.tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 8px calc(5px + env(safe-area-inset-bottom));gap:4px}.tabbar .tab{min-height:44px;padding:4px 2px;border-radius:11px}.tabbar .ti{font-size:17px}.tabbar .tl{font-size:11px}main{padding-bottom:calc(125px + env(safe-area-inset-bottom))}}
+@media(prefers-color-scheme:dark){.fuel-grid b{color:#8fe0d4}.fuel-preview{background:#17302c}}
