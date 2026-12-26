@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '49';
+  var VERSION = '50';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -1880,17 +1880,19 @@
     return added;
   }
 
-  function onImportFile(file) {
-    var reader = new FileReader();
-    reader.onload = function () {
-      var text = String(reader.result || '');
-      var added = 0, full = false;
-      try {
+  function importStatus(msg, isErr) {
+    var status = document.getElementById('importStatus');
+    if (status) { status.textContent = msg; status.setAttribute('data-error', isErr ? 'true' : 'false'); }
+    toast(msg, isErr);
+  }
+  function applyImportedText(text) {
+    var added = 0, full = false, before = JSON.stringify(state), saved = false;
+    try {
         var trimmed = text.replace(/^\uFEFF/, '').trim();
         if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
           var data = JSON.parse(trimmed);
           if (data && data.app === 'masrofy' && data.version === 2) {
-            if (!window.confirm('استرجاع النسخة الكاملة محليًا؟ هنضيف السجلات الناقصة بدون تغيير السجلات الموجودة.')) return;
+            if (!window.confirm('استرجاع النسخة الكاملة محليًا؟ هنضيف السجلات الناقصة بدون تغيير السجلات الموجودة.')) { importStatus('تم إلغاء الاستيراد'); return; }
             full = true; added = mergeFullBackup(data);
           } else {
             var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
@@ -1926,15 +1928,101 @@
           });
           added = mergeExpenses(list);
         }
-        persist();
+
+        if (!persist()) { state = JSON.parse(before); importStatus('تعذر الحفظ على جهازك. بياناتك القديمة لم تتغير.', true); return; }
+        saved = true;
         renderAll();
-        toast(added ? 'تم استيراد ' + added + (full ? ' بند ✓' : ' مصروف ✓') : 'مفيش حاجة جديدة في الملف', !added);
-      } catch (err) {
-        toast('الملف مش مقروء', true);
+        importStatus(added ? 'تم استيراد ' + added + (full ? ' بند ✓' : ' مصروف ✓') : 'مفيش حاجة جديدة في الملف — السجلات ممكن تكون موجودة بالفعل.', !added);
+    } catch (err) {
+      if (!saved) state = JSON.parse(before);
+      importStatus(saved ? 'تم الحفظ، حدّث الصفحة لعرض البيانات.' : 'الملف مش مقروء. بياناتك القديمة لم تتغير.', true);
+    }
+  }
+
+  function onImportFile(file) {
+    if (!file) { importStatus('لم يتم اختيار ملف', true); return; }
+    importStatus('جاري قراءة الملف…');
+    function done(text) {
+      el.importFile.value = '';
+      applyImportedText(String(text || ''));
+    }
+    function fail() { el.importFile.value = ''; importStatus('مش قادر أقرا الملف. جرّب تحفظه في Downloads أولاً.', true); }
+    function readFallback() {
+      try {
+        var reader = new FileReader();
+        reader.onload = function () { done(reader.result); };
+        reader.onerror = fail;
+        reader.onabort = fail;
+        reader.readAsText(file, 'utf-8');
+      } catch (e) { fail(); }
+    }
+    if (typeof file.text === 'function') {
+      try { file.text().then(done, readFallback); } catch (e) { readFallback(); }
+    } else readFallback();
+  }
+
+  // Private import links: payload stays in the URL fragment, never sent to the site server.
+  // The user sees the count, month and total and must confirm before any local write.
+  var linkImportBusy = false;
+  function parseLinkPayload(data) {
+    if (!data || data.v !== 1 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(data.m) ||
+        !Array.isArray(data.r) || !data.r.length || data.r.length > 1000) throw Error('invalid link');
+    return data.r.map(function(r) {
+      if (!Array.isArray(r) || r.length !== 4 || !Number.isInteger(r[0]) || r[0] < 1 || r[0] > daysInMonth(data.m) ||
+          !CATS.some(function(c) { return c.id === r[1]; }) || typeof r[2] !== 'number' || !isFinite(r[2]) ||
+          r[2] <= 0 || r[2] > 1e9 || typeof r[3] !== 'string' || r[3].length > 200) throw Error('invalid row');
+      return { date: data.m + '-' + pad(r[0]), cat: r[1], amount: Math.round(r[2] * 100) / 100, note: r[3], pay: PAYS[0] };
+    });
+  }
+  function clearImportHash() {
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+  }
+  async function readImportLink() {
+    var hash = location.hash || '';
+    if (linkImportBusy || hash.indexOf('#import-v1=') !== 0) return;
+    linkImportBusy = true;
+    var before = null, saved = false;
+    try {
+      var encoded = hash.slice(11);
+      if (!/^[A-Za-z0-9_-]+$/.test(encoded) || encoded.length > 40000) throw Error('invalid link');
+      var binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
+      var bytes = Uint8Array.from(binary, function(c) { return c.charCodeAt(0); });
+      if (typeof DecompressionStream !== 'function') throw Error('unsupported browser');
+      var reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+      var decoder = new TextDecoder(), contents = '', size = 0;
+      for (;;) {
+        var part = await reader.read();
+        if (part.done) break;
+        size += part.value.byteLength;
+        if (size > 500000) { await reader.cancel(); throw Error('oversize link'); }
+        contents += decoder.decode(part.value, { stream: true });
       }
-    };
-    reader.onerror = function () { toast('مش قادر أقرا الملف', true); };
-    reader.readAsText(file, 'utf-8');
+      contents += decoder.decode();
+      var data = JSON.parse(contents), list = parseLinkPayload(data);
+      var total = list.reduce(function(sum, row) { return sum + row.amount; }, 0);
+      if (!window.confirm('استيراد ' + list.length + ' مصروف إلى ' + monthName(data.m) + ' بإجمالي ' + fmt(total) + ' جنيه؟\nالبيانات هتتحفظ محلياً بدون حذف الموجود.')) {
+        clearImportHash(); importStatus('تم إلغاء الاستيراد'); return;
+      }
+      before = JSON.stringify(state);
+      var added = mergeExpenses(list);
+      if (!persist()) {
+        state = JSON.parse(before); clearImportHash(); importStatus('تعذر الحفظ على جهازك. افتح الرابط مرة أخرى.', true); return;
+      }
+      saved = true;
+      clearImportHash();
+      viewMonth = data.m;
+      showTab('expenses');
+      renderAll();
+      var msg = added ? 'تم استيراد ' + added + ' مصروف ✓' : 'المصروفات موجودة بالفعل ✓';
+      importStatus(msg);
+      window.alert(msg);
+    } catch (err) {
+      if (before && !saved) state = JSON.parse(before);
+      clearImportHash();
+      var msg = saved ? 'تم الحفظ، حدّث الصفحة لعرض البيانات.' : 'تعذر قراءة رابط الاستيراد. جرّب Chrome حديث أو ملف JSON.';
+      importStatus(msg, !saved);
+      window.alert(msg);
+    } finally { linkImportBusy = false; }
   }
 
   /* ---------- events ---------- */
@@ -2016,7 +2104,6 @@
   el.importBtn.addEventListener('click', function () { el.importFile.click(); });
   el.importFile.addEventListener('change', function () {
     if (el.importFile.files && el.importFile.files[0]) onImportFile(el.importFile.files[0]);
-    el.importFile.value = '';
   });
 
   window.addEventListener('beforeinstallprompt', function (ev) {
@@ -3238,6 +3325,8 @@
     el.dbgView.textContent = 'عرض ' + Math.round(window.innerWidth) + ' · ' + dpr.toFixed(2) + 'x';
   }
   showViewport();
+  readImportLink();
+  window.addEventListener('hashchange', readImportLink);
   window.addEventListener('resize', showViewport);
   window.addEventListener('orientationchange', showViewport);
 
