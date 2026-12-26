@@ -695,3 +695,9 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .si-cats{display:grid;gap:8px}.si-cat{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap;font-size:12px}
 .si-cat b{color:var(--brand-dark);font-variant-numeric:tabular-nums}.si-method{margin-top:12px}
 @media(max-width:360px){.si-kpis{grid-template-columns:1fr}.si-top{grid-column:auto}.si-year{font-size:11px}}
+
+/* Local maintenance duplicate review */
+.service-duplicate-notice{display:block;width:100%;padding:12px 14px;margin:8px 0;border:1px solid #d9a441;background:#fff5df;color:#795000;border-radius:12px;text-align:start;font:inherit;font-weight:650;min-height:44px;cursor:pointer}
+.service-duplicate-notice[hidden],#serviceDuplicateReview[hidden]{display:none}
+#serviceDuplicateList .item{grid-template-columns:36px minmax(0,1fr) auto;gap:8px}
+.service-merge-button{min-width:56px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--brand-dark);font:inherit;font-weight:650;cursor:pointer}
