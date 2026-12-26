@@ -428,6 +428,13 @@
     }
   }
 
+  // Recovery guards explicit deletions only. Ordinary edits and imports do not rotate backups.
+  var recoveryController = null, recoveryDraw = function () {};
+  function recoveryRemove(mutate) {
+    if (!recoveryController) { toast('الحذف متوقف: حماية الاسترجاع غير متاحة', true); return false; }
+    return recoveryController.remove(mutate);
+  }
+
   function sorted() {
     return state.expenses.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
@@ -1860,13 +1867,14 @@
     closeSheet();
     var gone = null;
     for (var gi = 0; gi < state.expenses.length; gi++) if (state.expenses[gi].id === id) gone = state.expenses[gi];
-    if (gone && (gone.carId || gone.cat === 'benzine')) {
-      var cid = gone.carId || gone.id;
-      carOf().fills = carOf().fills.filter(function (x) { return x.id !== cid && x.id !== gone.id; });
-      carOf().services = carOf().services.filter(function (x) { return x.id !== cid; });
-    }
-    state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
-    persist();
+    if (!recoveryRemove(function () {
+      if (gone && (gone.carId || gone.cat === 'benzine')) {
+        var cid = gone.carId || gone.id;
+        carOf().fills = carOf().fills.filter(function (x) { return x.id !== cid && x.id !== gone.id; });
+        carOf().services = carOf().services.filter(function (x) { return x.id !== cid; });
+      }
+      state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+    })) return;
     if (editingId === id) resetForm(false);
     renderAll();
     toast('تم الحذف');
@@ -2472,8 +2480,9 @@
     var del = ev.target.closest ? ev.target.closest('[data-recdel]') : null;
     if (del) {
       var id = del.getAttribute('data-recdel');
-      state.recurring = (state.recurring || []).filter(function (r) { return r.id !== id; });
-      persist();
+      if (!recoveryRemove(function () {
+        state.recurring = (state.recurring || []).filter(function (r) { return r.id !== id; });
+      })) return;
       renderRec();
       toast('اتحذف المتكرر');
       return;
@@ -2693,8 +2702,9 @@
     var del = ev.target.closest ? ev.target.closest('[data-incdel]') : null;
     if (!del) return;
     var id = del.getAttribute('data-incdel');
-    state.incomes = (state.incomes || []).filter(function (x) { return x.id !== id; });
-    persist();
+    if (!recoveryRemove(function () {
+      state.incomes = (state.incomes || []).filter(function (x) { return x.id !== id; });
+    })) return;
     renderAll();
     toast('اتحذف الدخل');
   });
@@ -3355,10 +3365,11 @@
       var id = del.getAttribute('data-carfdel');
       var expense=state.expenses.find(function(e){return e.id===id;});
       var det=expense && fillDetail(expense);
-      carOf().fills = carOf().fills.filter(function (x) { return x.id !== id && (!det || x.id !== det.id); });
-      state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+      if (!recoveryRemove(function () {
+        carOf().fills = carOf().fills.filter(function (x) { return x.id !== id && (!det || x.id !== det.id); });
+        state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+      })) return;
       if (el.cfPpl) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
-      persist();
       renderAll();
       toast('اتحذفت التفويلة');
       return;
@@ -3376,10 +3387,11 @@
     var b = ev.target.closest ? ev.target.closest('[data-carsdel]') : null;
     if (!b) return;
     var id = b.getAttribute('data-carsdel');
+    if (!recoveryRemove(function () {
+      carOf().services = carOf().services.filter(function (x) { return x.id !== id; });
+      dropCarExpense(id);
+    })) return;
     if (editingMaintenanceId === id) resetMaintenanceForm();
-    carOf().services = carOf().services.filter(function (x) { return x.id !== id; });
-    dropCarExpense(id);
-    persist();
     renderAll();
     toast('اتحذفت الصيانة');
   });
@@ -3398,14 +3410,33 @@
     var b = ev.target.closest ? ev.target.closest('[data-carrdel]') : null;
     if (!b) return;
     var id = b.getAttribute('data-carrdel');
-    carOf().readings = carOf().readings.filter(function (x) { return x.id !== id; });
-    persist();
+    if (!recoveryRemove(function () {
+      carOf().readings = carOf().readings.filter(function (x) { return x.id !== id; });
+    })) return;
     renderAll();
     toast('اتحذفت القراءة');
   });
 
   if (el.prevMonth5) el.prevMonth5.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, -1)); });
   if (el.nextMonth5) el.nextMonth5.addEventListener('click', function () { setMonth(shiftMonth(viewMonth, 1)); });
+
+  /* ---------- local recovery boot ---------- */
+  if (window.MasrofyRecovery) {
+    recoveryController = window.MasrofyRecovery.create({
+      storage: localStorage,
+      getState: function () { return state; },
+      setState: function (s) { state = s; },
+      sync: syncFuelExpenses,
+      persist: persist,
+      refresh: function () { renderAll(); recoveryDraw(); },
+      notify: function (msg, err) {
+        var status = document.getElementById('recoveryStatus');
+        if (status) { status.textContent = msg; status.setAttribute('data-error', err ? 'true' : 'false'); }
+        toast(msg, err);
+      }
+    });
+    recoveryDraw = window.MasrofyRecovery.mount(recoveryController, document, function (msg) { return window.confirm(msg); });
+  }
 
   /* ---------- boot ---------- */
 
