@@ -12,8 +12,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=52">
-<link rel="stylesheet" href="maps.css?v=52">
+<link rel="stylesheet" href="styles.css?v=53">
+<link rel="stylesheet" href="maps.css?v=53">
 </head>
 <body>
 <header class="topbar">
@@ -434,6 +434,11 @@
       <button type="button" class="msnav-btn" id="nextMonth2" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
+    <section class="card spending-insights" id="spendingInsights" aria-label="تحليل الصرف الشهري">
+      <div class="card-head"><h2>📊 تحليل الصرف الشهري</h2><label class="si-year">السنة <select id="insightsYear" aria-label="سنة تحليل الصرف"></select></label></div>
+      <div id="insightsBody" aria-live="polite"></div>
+    </section>
+
     <div id="savingSlot" hidden></div>
     <div id="reportBox"></div>
 
@@ -616,8 +621,8 @@
   </div>
 </div>
 
-<script src="recovery.js?v=52"></script>
-<script src="app.js?v=52"></script>
-<script src="maps.js?v=52"></script>
+<script src="recovery.js?v=53"></script>
+<script src="app.js?v=53"></script>
+<script src="maps.js?v=53"></script>
 </body>
 </html>
