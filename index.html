@@ -143,7 +143,7 @@
         <button id="exportJson" type="button">تصدير JSON</button>
         <button id="exportCsv" type="button">تصدير CSV</button>
         <button id="importBtn" type="button">استيراد</button>
-        <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+        <input id="importFile" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
       </div>
       <p id="importStatus" class="hint" role="status" aria-live="polite"></p>
       <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
@@ -234,6 +234,7 @@
         <div class="stat"><span class="stat-lbl">مدى الوقود التقديري للشهر</span><strong id="carEstimatedMonth" class="small">-</strong></div>
         <div class="stat"><span class="stat-lbl">تكلفة كيلو آخر تفويلة مقاسة</span><strong id="carCpk" class="small">-</strong></div>
       </div>
+      <p class="hint fuel-month-summary" id="carFuelMonthSummary" aria-live="polite"></p>
       <p class="hint" id="carAvgNote" style="margin:8px 0 0"></p>
       <p class="rp-line" style="margin-top:8px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
     </section>
