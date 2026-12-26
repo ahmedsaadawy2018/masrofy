@@ -5,19 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="مصروفي - تسجيل المصروفات اليومية وأسعار الدهب والعملات">
-<title>مصروفي</title>
+<meta name="application-name" content="A.S tools">
+<meta name="apple-mobile-web-app-title" content="A.S tools">
+<meta name="description" content="A.S tools - تسجيل المصروفات اليومية وأسعار الدهب والعملات">
+<title>A.S tools</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=51">
-<link rel="stylesheet" href="maps.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
+<link rel="stylesheet" href="maps.css?v=52">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="logo">م</span>
-    <span>مصروفي</span>
+    <span class="logo" dir="ltr" aria-hidden="true">AS</span>
+    <span dir="ltr">A.S tools</span>
   </div>
   <div class="total-pill">
     <span class="pill-lbl">صرفت <span id="pillMonth">الشهر ده</span></span>
@@ -105,6 +107,10 @@
         <h2>المصروفات المتكررة</h2>
         <span class="muted">بتتسجل لوحدها كل شهر</span>
       </div>
+      <details class="local-filter" data-local-filter="rec">
+  <summary>🔎 فلترة المصروفات المتكررة</summary><div class="lf-grid"><label class="lf-field" for="lf-rec-q">بحث<input type="search" id="lf-rec-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-rec-kind">الحالة<select id="lf-rec-kind"><option value="">الكل</option><option value="on">شغال</option><option value="off">موقوف</option></select></label></div>
+  <p class="lf-hint">لا يوقف الفلتر تسجيل المصروفات المتكررة.</p><button type="button" class="lf-clear" data-clear-filter="rec">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-rec-result" aria-live="polite"></p>
       <div id="recList" class="rlist"></div>
       <button id="recAddBtn" class="ghost" type="button">ضيف مصروف متكرر</button>
     </section>
@@ -115,6 +121,10 @@
         <span class="muted" id="listCount"></span>
       </div>
       <p class="hint" style="margin:-4px 0 8px">دوس على أي مصروف عشان تعدّله.</p>
+      <details class="local-filter" data-local-filter="exp">
+  <summary>🔎 فلترة المصروفات</summary><div class="lf-grid"><label class="lf-field" for="lf-exp-q">بحث<input type="search" id="lf-exp-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-exp-cat">التصنيف<select id="lf-exp-cat"><option value="">الكل</option></select></label><label class="lf-field" for="lf-exp-pay">طريقة الدفع<select id="lf-exp-pay"><option value="">الكل</option></select></label><label class="lf-field" for="lf-exp-min">أقل مبلغ<input type="number" id="lf-exp-min" min="0" step="0.01" inputmode="decimal"></label><label class="lf-field" for="lf-exp-max">أكبر مبلغ<input type="number" id="lf-exp-max" min="0" step="0.01" inputmode="decimal"></label><label class="lf-field" for="lf-exp-from">من تاريخ<input type="date" id="lf-exp-from" ></label><label class="lf-field" for="lf-exp-to">إلى تاريخ<input type="date" id="lf-exp-to" ></label></div>
+  <p class="lf-hint">بدون تحديد تواريخ: الشهر المختار. عند تحديد تاريخ: بحث في كل الشهور. إجمالي الشهر فوق لا يتغير.</p><button type="button" class="lf-clear" data-clear-filter="exp">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-exp-result" aria-live="polite"></p>
       <ul id="list" class="list"></ul>
       <p class="empty" id="emptyState">لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.</p>
     </section>
@@ -146,6 +156,7 @@
         <input id="importFile" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
       </div>
       <p id="importStatus" class="hint" role="status" aria-live="polite"></p>
+      <button class="ghost" type="button" data-quick-view="summary" data-quick-target="recoveryPanel">🗑️ سلة المحذوفات والاسترجاع</button>
       <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
       <button id="hardUpdate" class="ghost" type="button">تحديث التطبيق</button>
     </section>
@@ -203,6 +214,10 @@
         <h2>دخل الشهر</h2>
         <span class="muted" id="incListCount"></span>
       </div>
+      <details class="local-filter" data-local-filter="inc">
+  <summary>🔎 فلترة الدخل</summary><div class="lf-grid"><label class="lf-field" for="lf-inc-q">بحث<input type="search" id="lf-inc-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-inc-kind">نوع الدخل<select id="lf-inc-kind"><option value="">الكل</option></select></label><label class="lf-field" for="lf-inc-from">من تاريخ<input type="date" id="lf-inc-from" ></label><label class="lf-field" for="lf-inc-to">إلى تاريخ<input type="date" id="lf-inc-to" ></label></div>
+  <p class="lf-hint">بدون تحديد تواريخ: الشهر المختار. عند تحديد تاريخ: بحث في كل الشهور. إجمالي الشهر فوق لا يتغير.</p><button type="button" class="lf-clear" data-clear-filter="inc">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-inc-result" aria-live="polite"></p>
       <ul id="incList" class="list"></ul>
       <p class="empty" id="incEmpty" hidden></p>
     </section>
@@ -236,6 +251,10 @@
       </div>
       <p class="hint fuel-month-summary" id="carFuelMonthSummary" aria-live="polite"></p>
       <p class="hint" id="carAvgNote" style="margin:8px 0 0"></p>
+      <details class="local-filter" data-local-filter="car">
+  <summary>🔎 فلترة سجل العربية</summary><div class="lf-grid"><label class="lf-field" for="lf-car-q">بحث<input type="search" id="lf-car-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-car-kind">نوع السجل<select id="lf-car-kind"><option value="">الكل</option><option value="fuel">التفويلات</option><option value="service">الصيانة</option><option value="odo">العداد</option></select></label><label class="lf-field" for="lf-car-from">من تاريخ<input type="date" id="lf-car-from" ></label><label class="lf-field" for="lf-car-to">إلى تاريخ<input type="date" id="lf-car-to" ></label></div>
+  <p class="lf-hint">التفويلات حسب التاريخ الفعلي في الشهر المختار أو المدى المحدد؛ الصيانة والعداد كل السجل ما لم تحدد مدى. ملخص العربية لا يتغير.</p><button type="button" class="lf-clear" data-clear-filter="car">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-car-result" aria-live="polite"></p>
       <p class="rp-line" style="margin-top:8px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
     </section>
 
@@ -349,6 +368,10 @@
         <h2>أسعار الدهب في مصر</h2>
         <span class="muted" id="goldAge"></span>
       </div>
+      <details class="local-filter" data-local-filter="gold">
+  <summary>🔎 فلترة أسعار الذهب</summary><div class="lf-grid"><label class="lf-field" for="lf-gold-q">بحث<input type="search" id="lf-gold-q" placeholder="اكتب كلمة..." autocomplete="off"></label></div>
+  <p class="lf-hint">بحث بالعيار أو الاسم.</p><button type="button" class="lf-clear" data-clear-filter="gold">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-gold-result" aria-live="polite"></p>
       <div id="goldRows" class="plist"></div>
       <p class="src" id="goldSrc"></p>
       <p class="hint" id="goldNote" style="margin:8px 0 0"></p>
@@ -363,6 +386,10 @@
         <h2>العملات مقابل الجنيه</h2>
         <span class="muted" id="fxAge"></span>
       </div>
+      <details class="local-filter" data-local-filter="fx">
+  <summary>🔎 فلترة العملات</summary><div class="lf-grid"><label class="lf-field" for="lf-fx-q">بحث<input type="search" id="lf-fx-q" placeholder="اكتب كلمة..." autocomplete="off"></label></div>
+  <p class="lf-hint">بحث بالاسم أو الرمز مثل USD.</p><button type="button" class="lf-clear" data-clear-filter="fx">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-fx-result" aria-live="polite"></p>
       <div id="fxRows" class="plist"></div>
       <p class="src" id="fxSrc"></p>
       <p class="hint" id="fxNote" style="margin:8px 0 0"></p>
@@ -387,6 +414,10 @@
 
     <section class="card">
       <div class="card-head"><h2>المنتجات</h2><span class="muted">الكمية والمصروف</span></div>
+      <details class="local-filter" data-local-filter="prod">
+  <summary>🔎 فلترة المنتجات</summary><div class="lf-grid"><label class="lf-field" for="lf-prod-q">بحث<input type="search" id="lf-prod-q" placeholder="اكتب كلمة..." autocomplete="off"></label></div>
+  <p class="lf-hint">بحث في منتجات الشهر المختار.</p><button type="button" class="lf-clear" data-clear-filter="prod">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-prod-result" aria-live="polite"></p>
       <div id="prodBox" class="plist"></div>
       <p class="empty" id="prodEmpty" hidden></p>
     </section>
@@ -420,6 +451,10 @@
 
     <section class="card">
       <div class="card-head"><h2>التوزيع على التصنيفات</h2></div>
+      <details class="local-filter" data-local-filter="sum">
+  <summary>🔎 فلترة تفاصيل المصروفات</summary><div class="lf-grid"><label class="lf-field" for="lf-sum-q">بحث<input type="search" id="lf-sum-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-sum-cat">التصنيف<select id="lf-sum-cat"><option value="">الكل</option></select></label><label class="lf-field" for="lf-sum-from">من تاريخ<input type="date" id="lf-sum-from" ></label><label class="lf-field" for="lf-sum-to">إلى تاريخ<input type="date" id="lf-sum-to" ></label></div>
+  <p class="lf-hint">نتائج الفلتر مستقلة عن ملخص الميزانية الكلي.</p><button type="button" class="lf-clear" data-clear-filter="sum">مسح الفلاتر</button>
+</details><p class="lf-result" id="lf-sum-result" aria-live="polite"></p>
       <div id="catBreakdown" class="breakdown"></div>
     </section>
 
@@ -430,10 +465,19 @@
       <p class="hint" style="margin:-4px 0 10px">تقرير الشهر اللي بتشوفه: الإجمالي، التصنيفات، الدخل والباقي، والعربية لو فيه بيانات.</p>
       <button id="pdfBtn" class="primary" type="button">تصدير PDF</button>
     </section>
+    <section class="card" id="recoveryPanel">
+      <div class="card-head"><h2>♻️ سلة المحذوفات والاسترجاع</h2><span class="muted">على الجهاز فقط</span></div>
+      <p class="hint">بنحتفظ بالسجلات المحذوفة وآخر نسخة من السجلات قبل الحذف على الجهاز ده لحد ما تمسحهم بنفسك. الاسترجاع بيضيف الناقص فقط، مش بيرجع التعديلات ولا بيستبدل السجلات الموجودة. الملفات القديمة المحذوفة قبل التحديث مش ممكن استرجاعها من هنا. مسح بيانات المتصفح بيمسح النسخ دي كمان.</p>
+      <p class="hint" id="recoveryInfo">الحماية مش متاحة لو ملف الاسترجاع ما اتحملش.</p>
+      <button id="recoveryBackup" class="ghost ghost-primary" type="button" disabled>استرجاع الناقص من آخر نسخة محلية</button>
+      <div id="recoveryList"></div>
+      <button id="recoveryClear" class="ghost" type="button" disabled>مسح السلة والنسخة نهائيًا</button>
+      <p id="recoveryStatus" role="status" aria-live="polite"></p>
+    </section>
   </section>
 
   <footer class="foot">
-    <p>مصروفي - بياناتك على جهازك، مفيش حساب ومفيش سيرفر. <span id="appVersion"></span><br><span id="dbgView" class="dbg"></span></p>
+    <p><bdi>A.S tools</bdi> - بياناتك على جهازك، مفيش حساب ومفيش سيرفر. <span id="appVersion"></span><br><span id="dbgView" class="dbg"></span></p>
   </footer>
 <section class="view" id="view-maps" role="tabpanel" aria-label="Maps - الأماكن" hidden>
   <div class="card maps-hero">
@@ -572,7 +616,8 @@
   </div>
 </div>
 
-<script src="app.js?v=51"></script>
-<script src="maps.js?v=51"></script>
+<script src="recovery.js?v=52"></script>
+<script src="app.js?v=52"></script>
+<script src="maps.js?v=52"></script>
 </body>
 </html>
