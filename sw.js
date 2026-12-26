@@ -1,4 +1,4 @@
-var VERSION = '51';
+var VERSION = '52';
 var CACHE = 'masrofy-v' + VERSION;
 var ASSETS = [
   './',
@@ -6,6 +6,7 @@ var ASSETS = [
   './styles.css?v=' + VERSION,
   './app.js?v=' + VERSION,
   './maps.js?v=' + VERSION,
+  './recovery.js?v=' + VERSION,
   './maps.css?v=' + VERSION,
   './manifest.json',
   './icon-192.png',
@@ -16,7 +17,7 @@ var ASSETS = [
 // الملفات دي بتتجاب من الشبكة الأول، والكاش بس لو مفيش نت.
 // كده مش ممكن نسخة قديمة تفضل شغالة على الموبايل.
 function isCore(url) {
-  return /(app\.js|styles\.css|maps\.js|maps\.css|index\.html)$/.test(url.split('?')[0]) ||
+  return /(app\.js|styles\.css|maps\.js|maps\.css|recovery\.js|index\.html)$/.test(url.split('?')[0]) ||
     /\/masrofy\/?$/.test(url.split('?')[0]);
 }
 
