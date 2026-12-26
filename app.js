@@ -244,6 +244,23 @@
   }
 
   function monthOf(e) { return e.date.slice(0, 7); }
+  // A budget allocation date is separate from the original transaction date.
+  function actualDateValid(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var d = new Date(value + 'T00:00:00Z');
+    return isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  }
+  function expenseActualDate(e) {
+    if (actualDateValid(e.sourceDate)) return e.sourceDate;
+    var date=e.date;
+    if (!actualDateValid(date)) return date;
+    // Older imports carried DD-MM in the note when allocated to another month.
+    var match=/^([0-9]{2})-([0-9]{2})\s+/.exec(e.note || '');
+    if (!match || match[1] !== date.slice(8,10) || match[2] === date.slice(5,7)) return date;
+    var year=Number(date.slice(0,4)) - (Number(match[2]) > Number(date.slice(5,7)) ? 1 : 0);
+    var source=String(year).padStart(4,'0') + '-' + match[2] + '-' + match[1];
+    return actualDateValid(source) ? source : date;
+  }
 
   function fmtQty(n) {
     var v = Math.round(n * 100) / 100;
@@ -345,6 +362,7 @@
       cat: cat,
       note: typeof raw.note === 'string' ? raw.note.slice(0, 200) : '',
       date: date,
+      sourceDate: actualDateValid(raw.sourceDate) ? raw.sourceDate : '',
       pay: PAYS.indexOf(raw.pay) >= 0 ? raw.pay : PAYS[0],
       product: product,
       qty: product ? qty : null,
@@ -388,6 +406,7 @@
 
   function persist() {
     try {
+      syncFuelExpenses();
       localStorage.setItem(KEY, JSON.stringify({ version: 1, expenses: state.expenses, recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {}, incomes: state.incomes || [], car: state.car || { fills: [], services: [], readings: [] }, carSeeded: !!state.carSeeded }));
       return true;
     } catch (e) {
@@ -421,18 +440,22 @@
       if (!f || typeof f !== 'object') return;
       var litres = Math.round((parseFloat(f.litres) || 0) * 100) / 100;
       var total = Math.round((parseFloat(f.total) || 0) * 100) / 100;
-      if (litres <= 0 || total <= 0) return;
+      if (total <= 0) return;
+      // Keep legacy fills even when litres were not supplied.
       var odo = parseFloat(f.odo);
       var km = parseFloat(f.km);
       out.fills.push({
         id: typeof f.id === 'string' && f.id ? f.id : uid(),
         date: isISO(f.date) ? f.date : todayISO(),
         litres: litres,
-        ppl: Math.round((parseFloat(f.ppl) || (total / litres)) * 100) / 100,
+        ppl: Math.round((parseFloat(f.ppl) || (litres > 0 ? total / litres : 24.5)) * 100) / 100,
         total: total,
         km: isFinite(km) && km > 0 ? Math.round(km) : 0,
         estimateRate: parseFloat(f.estimateRate) >= 1 && parseFloat(f.estimateRate) <= 50 ? parseFloat(f.estimateRate) : 0,
         estimatedKm: parseFloat(f.estimateRate) >= 1 && parseFloat(f.estimateRate) <= 50 ? Math.round(litres * 100 / parseFloat(f.estimateRate)) : 0,
+        expenseId: typeof f.expenseId === 'string' ? f.expenseId : '',
+        autoFromExpense: f.autoFromExpense === true,
+        litresEstimated: f.litresEstimated === true,
         odo: isFinite(odo) && odo > 0 ? Math.round(odo) : 0
       });
     });
@@ -539,7 +562,61 @@
 
   function benzineExpenses() {
     return state.expenses.filter(function (e) { return e.cat === 'benzine'; })
-      .sort(function (x, y) { return x.date < y.date ? 1 : (x.date > y.date ? -1 : 0); });
+      .sort(function (x, y) { var xd=expenseActualDate(x), yd=expenseActualDate(y); return xd < yd ? 1 : (xd > yd ? -1 : 0); });
+  }
+
+  // Only creates fill metadata. Expenses remain the unique financial records.
+  // Old manually entered fills are linked by existing IDs first, then by an
+  // unambiguous amount/date match, never by amount alone.
+  function syncFuelExpenses() {
+    var car=carOf(), all=state.expenses, fills=car.fills;
+    var fuel=all.filter(function(e){return e.cat === 'benzine' && e.amount > 0;});
+    var claims=Object.create(null), byId=Object.create(null), live=Object.create(null);
+    var changed=false;
+    fills.forEach(function(f){byId[f.id]=f;});
+    fuel.forEach(function(e){if(e.carId && byId[e.carId]) claims[e.carId]=e.id; else if(byId[e.id]) claims[e.id]=e.id;});
+    fuel.forEach(function(e){
+      live[e.id]=true;
+      var d=(e.carId && byId[e.carId] && claims[e.carId]===e.id ? byId[e.carId]:null) ||
+        (byId[e.id] && claims[e.id]===e.id ? byId[e.id]:null) ||
+        fills.find(function(f){return f.expenseId===e.id && (!claims[f.id] || claims[f.id]===e.id);});
+      var date=expenseActualDate(e), amount=Math.round(e.amount*100)/100;
+      if (!d) {
+        var possibles=fills.filter(function(f){
+          return !claims[f.id] && !f.expenseId && f.date===date && Math.abs(f.total-amount)<0.01;
+        });
+        var similar=fuel.filter(function(other){return !other.carId && expenseActualDate(other)===date && Math.abs(other.amount-amount)<0.01;});
+        if (possibles.length===1 && similar.length===1) d=possibles[0];
+      }
+      if (!d) {
+        var id=byId[e.id] ? uid() : e.id;
+        d={id:id,date:date,litres:0,ppl:FUEL_PRICE_DEFAULT,total:amount,odo:0,km:0,estimateRate:0,estimatedKm:0,autoFromExpense:true,litresEstimated:true};
+        fills.push(d); byId[d.id]=d; changed=true;
+      }
+      claims[d.id]=e.id;
+      function set(o,k,v){if(o[k]!==v){o[k]=v;changed=true;}}
+      set(e,'carId',d.id);
+      if(date!==e.date) set(e,'sourceDate',date);
+      set(d,'expenseId',e.id);
+      set(d,'date',date);
+      var priorTotal=d.total;
+      set(d,'total',amount);
+      if (!(d.ppl>0)) set(d,'ppl',d.litres>0 ? Math.round(amount/d.litres*100)/100 : FUEL_PRICE_DEFAULT);
+      if (!(d.litres>0)) set(d,'litresEstimated',true);
+      if (!(d.litres>0) || (d.litresEstimated && Math.abs(priorTotal-amount)>0.001)) {
+        set(d,'litres',Math.round(amount/d.ppl*10000)/10000);
+      }
+      if(d.estimateRate>=1 && d.estimateRate<=50) set(d,'estimatedKm',Math.round(d.litres*100/d.estimateRate));
+    });
+    // Remove metadata for explicitly reclassified/deleted expenses, not unrelated standalone fills.
+    var kept=fills.filter(function(f){
+      return !(f.expenseId && !live[f.expenseId]);
+    });
+    if(kept.length!==fills.length){car.fills=kept;changed=true;}
+    all.forEach(function(e){
+      if(e.cat!=='benzine' && e.carId && byId[e.carId] && !live[byId[e.carId].expenseId]) {e.carId='';changed=true;}
+    });
+    return changed;
   }
 
   function fillDetail(exp) {
@@ -553,14 +630,14 @@
 
   function carFillRows() {
     return benzineExpenses().map(function (exp) {
-      return { exp: exp, d: fillDetail(exp) };
+      return { exp: exp, d: fillDetail(exp), actualDate: expenseActualDate(exp) };
     });
   }
 
   function carStats() {
     var litres = 0, km = 0, cost = 0, n = 0, skipped = 0;
     carFillRows().forEach(function (r) {
-      var dist = fillDistance(r.d, r.exp.date);
+      var dist = fillDistance(r.d, r.actualDate);
       if (r.d && r.d.litres > 0 && dist.state === 'ok') {
         litres += r.d.litres; km += dist.km; cost += r.exp.amount; n++;
       } else {
@@ -578,10 +655,10 @@
   function latestFillSummary() {
     var rows = carFillRows();
     var newest = rows.length ? rows[0] : null;
-    var newestState = newest ? fillDistance(newest.d, newest.exp.date).state : null;
+    var newestState = newest ? fillDistance(newest.d, newest.actualDate).state : null;
     var completed = null;
     for (var i = 0; i < rows.length; i++) {
-      var dist = fillDistance(rows[i].d, rows[i].exp.date);
+      var dist = fillDistance(rows[i].d, rows[i].actualDate);
       if (rows[i].d && rows[i].d.litres > 0 && dist.state === 'ok' && dist.km > 0) {
         completed = { row: rows[i], dist: dist };
         break;
@@ -694,7 +771,7 @@
     if (month) {
       var n = 0, count = 0;
       carFillRows().forEach(function(row) {
-        if (monthOf(row.exp) !== viewMonth) return;
+        if (row.actualDate.slice(0,7) !== viewMonth) return;
         var v = storedFuelEstimate(row);
         if (v) { n += v.km; count++; }
       });
@@ -709,8 +786,8 @@
   function carKmInMonth(mk) {
     var km = 0;
     carFillRows().forEach(function (r) {
-      if (r.exp.date.slice(0, 7) !== mk) return;
-      var dist = fillDistance(r.d, r.exp.date);
+      if (r.actualDate.slice(0, 7) !== mk) return;
+      var dist = fillDistance(r.d, r.actualDate);
       if (dist.state === 'ok') km += dist.km;
     });
     return km > 0 ? km : null;
@@ -718,7 +795,7 @@
 
   function carSpendInMonth(mk) {
     var t = 0, n = 0;
-    benzineExpenses().forEach(function (e) { if (e.date.slice(0, 7) === mk) { t += e.amount; n++; } });
+    benzineExpenses().forEach(function (e) { if (expenseActualDate(e).slice(0, 7) === mk) { t += e.amount; n++; } });
     carOf().services.forEach(function (x) { if (x.date.slice(0, 7) === mk) { t += x.cost; n++; } });
     return { total: Math.round(t * 100) / 100, count: n };
   }
@@ -746,7 +823,7 @@
       var noteTxt;
       if (lfDone) {
         noteTxt = (lfWaiting ? 'آخر تفويلة مقفولة: ' : 'آخر تفويلة: ') +
-          labelDate(lfDone.row.exp.date) + ' · ' + fmt(lfDone.dist.km) + ' كم';
+          labelDate(lfDone.row.actualDate) + ' · ' + fmt(lfDone.dist.km) + ' كم';
         if (lfWaiting) noteTxt += ' · ' + lfCons + ' لتر/100كم · ' + fmt(lfCpk) + ' ج.م/كم';
         noteTxt += '.';
       } else {
@@ -771,7 +848,7 @@
     if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
     renderFuelEstimate();
 
-    var rows = carFillRows();
+    var rows = carFillRows().filter(function(r){return r.actualDate.slice(0,7)===mk;});
     var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
     if (el.carReadEmpty) {
       el.carReadEmpty.hidden = rd2.length > 0;
@@ -789,16 +866,17 @@
 
     if (el.carFillEmpty) {
       el.carFillEmpty.hidden = rows.length > 0;
-      el.carFillEmpty.textContent = 'مفيش تفويلات مسجلة. سجّل أول تفويلة من فوق، أو سجّل مصروف بنزين من تاب المصروفات وهتلاقيه هنا.';
+      el.carFillEmpty.textContent = 'مفيش تفويلات بالتاريخ الفعلي في الشهر ده. مصروف البنزين بيظهر هنا تلقائيًا بتاريخه الفعلي.';
     }
     if (el.carFillList) {
       el.carFillList.innerHTML = rows.map(function (r) {
         var x = r.exp;
         var d = r.d;
-        var dist = fillDistance(d, x.date);
+        var dist = fillDistance(d, r.actualDate);
         var cons = fillConsumption(d, dist);
-        var bits = [labelDate(x.date)];
-        if (d && d.litres > 0) bits.push(fmt(d.litres) + ' لتر');
+        var bits = [labelDate(r.actualDate)];
+        if (x.date !== r.actualDate) bits.push('محسوبة في ميزانية ' + monthName(monthOf(x)));
+        if (d && d.litres > 0) bits.push((d.litresEstimated ? '≈ ' : '') + fmt(d.litres) + ' لتر');
         if (d && d.ppl > 0) bits.push(fmt(d.ppl) + ' ج/لتر');
         if (d && d.odo > 0) bits.push('عداد ' + fmt(d.odo));
         var tail;
@@ -1670,6 +1748,14 @@
     if (editingId) {
       for (var i = 0; i < state.expenses.length; i++) {
         if (state.expenses[i].id === editingId) {
+          var prev=state.expenses[i];
+          if (prev.date !== date) prev.sourceDate=date;
+          else if (expenseActualDate(prev)!==prev.date) prev.sourceDate=expenseActualDate(prev);
+          if (prev.cat === 'benzine' && selectedCat !== 'benzine') {
+            var linkedFill=fillDetail(prev);
+            if(linkedFill) carOf().fills=carOf().fills.filter(function(f){return f.id!==linkedFill.id;});
+            prev.carId='';
+          }
           state.expenses[i].amount = Math.round(amount * 100) / 100;
           state.expenses[i].cat = selectedCat;
           state.expenses[i].note = el.note.value.trim().slice(0, 200);
@@ -1683,7 +1769,6 @@
       var edited = state.expenses.filter(function (x) { return x.id === editingId; })[0];
       if (edited && edited.carId) {
         var cid2 = edited.carId;
-        carOf().fills.forEach(function (x) { if (x.id === cid2) { x.total = edited.amount; x.date = edited.date; } });
         carOf().services.forEach(function (x) { if (x.id === cid2) { x.cost = edited.amount; x.date = edited.date; } });
       }
       persist();
@@ -2477,7 +2562,8 @@
     el.fillTotal.value = String(exp.amount);
     el.fillPpl.value = String(d && d.ppl > 0 ? d.ppl : lastFuelPrice());
     el.fillLitres.value = d && d.litres > 0 ? String(Math.round(d.litres * 100) / 100) : '';
-    delete el.fillLitres.dataset.touched;
+    if (d && !d.litresEstimated) el.fillLitres.dataset.touched='1';
+    else delete el.fillLitres.dataset.touched;
     if (el.fillOdo) el.fillOdo.value = d && d.odo > 0 ? String(d.odo) : '';
     el.fillSheet.hidden = false;
     setTimeout(function () { el.fillTotal.focus(); }, 60);
@@ -2511,16 +2597,18 @@
     if (!litres || litres <= 0) { toast('اكتب اللترات', true); el.fillLitres.focus(); return; }
     // قراءة العداد اختيارية؛ التقدير لن يتحول إلى قراءة فعلية.
     exp.amount = Math.round(total * 100) / 100;
-    exp.carId = exp.id;
     var det = fillDetail(exp);
     if (!det) { det = { id: exp.id }; carOf().fills.push(det); }
-    det.id = exp.id;
-    det.date = exp.date;
+    exp.carId = det.id;
+    det.expenseId = exp.id;
+    det.date = expenseActualDate(exp);
+    det.autoFromExpense = false;
+    det.litresEstimated = !el.fillLitres.dataset.touched;
     det.litres = litres;
     det.ppl = Math.round(ppl * 100) / 100;
     det.total = Math.round(total * 100) / 100;
     det.odo = odo > 0 ? Math.round(odo) : 0;
-    var rate = fuelRateBasis().rate;
+    var rate = det.estimateRate >= 1 && det.estimateRate <= 50 ? det.estimateRate : fuelRateBasis().rate;
     det.estimateRate = rate;
     det.estimatedKm = fuelEstimate(total, ppl, rate, litres).km;
     persist();
@@ -2677,7 +2765,7 @@
       rule();
     }
 
-    var carRows = carFillRows().filter(function (r) { return r.exp.date.slice(0, 7) === mk; });
+    var carRows = carFillRows().filter(function (r) { return r.actualDate.slice(0, 7) === mk; });
     var svcRows = carOf().services.filter(function (s) { return s.date.slice(0, 7) === mk; });
     if (carRows.length || svcRows.length) {
       line('العربية', 32, '700', '#0f1f1d', 12);
@@ -2691,9 +2779,9 @@
         line('الاستهلاك مش محسوب: مفيش تفويلة اتقفلت بقراءة اللي بعدها.', 24, '400', '#647673', 10);
       }
       carRows.forEach(function (r) {
-        var d = fillDistance(r.d, r.exp.date);
+        var d = fillDistance(r.d, r.actualDate);
         var tail = d.state === 'ok' ? (fmt(d.km) + ' كم') : (d.state === 'waiting' ? 'مستني التفويلة الجاية' : '—');
-        pair('⛽ ' + labelDate(r.exp.date) + ' · ' + tail, fmt(r.exp.amount) + ' ج.م', 24);
+        pair('⛽ ' + labelDate(r.actualDate) + ' · ' + tail, fmt(r.exp.amount) + ' ج.م', 24);
       });
       svcRows.forEach(function (s) {
         pair('🔧 ' + s.what + ' · ' + labelDate(s.date), fmt(s.cost) + ' ج.م', 24);
@@ -3028,7 +3116,7 @@
       if (exists) { dup++; return; }
       state.expenses.push({
         id: uid(), amount: amt, cat: r.cat,
-        note: placed.note, date: placed.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
+        note: placed.note, date: placed.date, sourceDate: r.date, pay: PAYS[0], product: '', qty: null, unit: '', rec: '', carId: '', created: Date.now()
       });
       added++;
     });
@@ -3141,7 +3229,7 @@
     // قراءة العداد اختيارية في التفويلة السريعة.
     var date = isISO(el.cfDate.value) ? el.cfDate.value : todayISO();
     var rate = fuelRateBasis().rate;
-    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: odo > 0 ? Math.round(odo) : 0, estimateRate: rate, estimatedKm: fuelEstimate(total, ppl, rate, litres).km };
+    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: odo > 0 ? Math.round(odo) : 0, estimateRate: rate, estimatedKm: fuelEstimate(total, ppl, rate, litres).km, litresEstimated: !el.cfLitres.dataset.touched };
     carOf().fills.push(rec);
     addCarExpense('benzine', total, date, 'تفويلة ' + fmt(litres) + ' لتر', rec.id);
     persist();
@@ -3229,8 +3317,10 @@
     var del = ev.target.closest ? ev.target.closest('[data-carfdel]') : null;
     if (del) {
       var id = del.getAttribute('data-carfdel');
-      carOf().fills = carOf().fills.filter(function (x) { return x.id !== id; });
-      state.expenses = state.expenses.filter(function (x) { return x.id !== id && x.carId !== id; });
+      var expense=state.expenses.find(function(e){return e.id===id;});
+      var det=expense && fillDetail(expense);
+      carOf().fills = carOf().fills.filter(function (x) { return x.id !== id && (!det || x.id !== det.id); });
+      state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
       if (el.cfPpl) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
       persist();
       renderAll();
@@ -3292,6 +3382,7 @@
   renderIncChips();
   renderChips();
   runRecurring();
+  if (syncFuelExpenses()) persist();
   renderAll();
   loadPrices();
 
