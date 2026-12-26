@@ -650,3 +650,14 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .quick-action span{font-size:19px;line-height:1}
 .quick-action b{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
 #carFillList{scroll-margin-top:100px}
+
+/* Local list filters: independent from month totals */
+.local-filter{border:1px solid var(--line);background:var(--surface2);padding:10px 12px;border-radius:12px;margin:8px 0;min-width:0}
+.local-filter summary{color:var(--brand-dark);font-weight:650;cursor:pointer;min-height:40px;display:list-item;padding:10px 0;box-sizing:border-box}
+.local-filter .lf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;min-width:0;padding:6px 0}
+.local-filter .lf-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+.local-filter .lf-field input,.local-filter .lf-field select{font:inherit;font-size:16px;width:100%;min-width:0;max-width:100%;height:44px;padding:6px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);box-sizing:border-box}
+.local-filter .lf-hint,.lf-result{color:var(--muted);font-size:12px;line-height:1.5;margin:4px 0 8px}
+.lf-result:empty{display:none}
+.local-filter .lf-clear{min-height:44px;width:100%;font:inherit;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--brand-dark);padding:7px;margin-top:4px;cursor:pointer}
+@media(max-width:340px){.local-filter .lf-grid{grid-template-columns:1fr}}
