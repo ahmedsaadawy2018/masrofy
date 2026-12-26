@@ -10,8 +10,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=50">
-<link rel="stylesheet" href="maps.css?v=50">
+<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="maps.css?v=51">
 </head>
 <body>
 <header class="topbar">
@@ -37,6 +37,12 @@
       </div>
       <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
+
+    <nav class="quick-actions" aria-label="اختصارات سريعة">
+      <button type="button" class="quick-action" data-quick-view="expenses" data-quick-target="amount"><span aria-hidden="true">＋</span><b>مصروف جديد</b></button>
+      <button type="button" class="quick-action" data-quick-view="car" data-quick-target="cfTotal"><span aria-hidden="true">⛽</span><b>تفويلة</b></button>
+      <button type="button" class="quick-action" data-quick-view="summary" data-quick-target=""><span aria-hidden="true">▤</span><b>ملخص الشهر</b></button>
+    </nav>
 
     <section class="card budget-plan" id="budgetPlan" aria-label="ميزانية الصرف اليومية" hidden></section>
 
@@ -137,7 +143,7 @@
         <button id="exportJson" type="button">تصدير JSON</button>
         <button id="exportCsv" type="button">تصدير CSV</button>
         <button id="importBtn" type="button">استيراد</button>
-        <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+        <input id="importFile" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
       </div>
       <p id="importStatus" class="hint" role="status" aria-live="polite"></p>
       <button id="installBtn" class="primary ghost-primary" type="button" hidden>ثبّت التطبيق على الشاشة الرئيسية</button>
@@ -213,6 +219,12 @@
       <button type="button" class="msnav-btn" id="nextMonth5" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
+    <nav class="quick-actions" aria-label="اختصارات سريعة">
+      <button type="button" class="quick-action" data-quick-view="car" data-quick-target="cfTotal"><span aria-hidden="true">⛽</span><b>سجّل تفويلة</b></button>
+      <button type="button" class="quick-action" data-quick-view="car" data-quick-target="carFillList"><span aria-hidden="true">≡</span><b>التفويلات</b></button>
+      <button type="button" class="quick-action" data-quick-view="car" data-quick-target="csWhat"><span aria-hidden="true">🔧</span><b>صيانة</b></button>
+    </nav>
+
     <section class="card">
       <div class="card-head"><h2>ملخص العربية</h2><span class="muted">العداد</span></div>
       <div class="car-stats">
@@ -222,6 +234,7 @@
         <div class="stat"><span class="stat-lbl">مدى الوقود التقديري للشهر</span><strong id="carEstimatedMonth" class="small">-</strong></div>
         <div class="stat"><span class="stat-lbl">تكلفة كيلو آخر تفويلة مقاسة</span><strong id="carCpk" class="small">-</strong></div>
       </div>
+      <p class="hint fuel-month-summary" id="carFuelMonthSummary" aria-live="polite"></p>
       <p class="hint" id="carAvgNote" style="margin:8px 0 0"></p>
       <p class="rp-line" style="margin-top:8px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
     </section>
@@ -559,7 +572,7 @@
   </div>
 </div>
 
-<script src="app.js?v=50"></script>
-<script src="maps.js?v=50"></script>
+<script src="app.js?v=51"></script>
+<script src="maps.js?v=51"></script>
 </body>
 </html>
