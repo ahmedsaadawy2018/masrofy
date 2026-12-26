@@ -5,6 +5,8 @@ var ASSETS = [
   './index.html',
   './styles.css?v=' + VERSION,
   './app.js?v=' + VERSION,
+  './maps.js?v=' + VERSION,
+  './maps.css?v=' + VERSION,
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -14,7 +16,7 @@ var ASSETS = [
 // الملفات دي بتتجاب من الشبكة الأول، والكاش بس لو مفيش نت.
 // كده مش ممكن نسخة قديمة تفضل شغالة على الموبايل.
 function isCore(url) {
-  return /(app\.js|styles\.css|index\.html)$/.test(url.split('?')[0]) ||
+  return /(app\.js|styles\.css|maps\.js|maps\.css|index\.html)$/.test(url.split('?')[0]) ||
     /\/masrofy\/?$/.test(url.split('?')[0]);
 }
 
