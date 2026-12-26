@@ -871,12 +871,22 @@
 
     if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
     renderFuelEstimate();
+    renderCarHistory(mk);
+  }
 
-    var rows = carFillRows().filter(function(r){return r.actualDate.slice(0,7)===mk;});
-    var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+  function renderCarHistory(mk) {
+    var f=localFilterValues('car');
+    var rows=carFillRows().filter(function(r){
+      return (!f.kind || f.kind==='fuel') && localFilterDate(r.actualDate,f,mk,false) &&
+        localFilterMatches(f.q,['بنزين تفويلة وقود',r.exp.note,r.actualDate,r.exp.amount,fmt(r.exp.amount),r.d&&r.d.odo,r.d&&r.d.litres]);
+    });
+    var rd2=carOf().readings.filter(function(x){
+      return (!f.kind || f.kind==='odo') && localFilterDate(x.date,f,mk,true) &&
+        localFilterMatches(f.q,['قراءة عداد',x.date,x.odo,fmt(x.odo)]);
+    }).sort(function(x,y){return x.date<y.date?1:-1;});
     if (el.carReadEmpty) {
       el.carReadEmpty.hidden = rd2.length > 0;
-      el.carReadEmpty.textContent = 'مفيش قراءات عدّاد لوحدها. سجّل قراءة العداد لو قستها بين التفويلات.';
+      el.carReadEmpty.textContent = f.active ? 'مفيش قراءات عداد مطابقة.' : 'مفيش قراءات عدّاد لوحدها. سجّل قراءة العداد لو قستها بين التفويلات.';
     }
     if (el.carReadList) {
       el.carReadList.innerHTML = rd2.map(function (x) {
@@ -890,7 +900,7 @@
 
     if (el.carFillEmpty) {
       el.carFillEmpty.hidden = rows.length > 0;
-      el.carFillEmpty.textContent = 'مفيش تفويلات بالتاريخ الفعلي في الشهر ده. مصروف البنزين بيظهر هنا تلقائيًا بتاريخه الفعلي.';
+      el.carFillEmpty.textContent = f.active ? 'مفيش تفويلات مطابقة.' : 'مفيش تفويلات بالتاريخ الفعلي في الشهر ده. مصروف البنزين بيظهر هنا تلقائيًا بتاريخه الفعلي.';
     }
     if (el.carFillList) {
       el.carFillList.innerHTML = rows.map(function (r) {
@@ -924,10 +934,15 @@
       }).join('');
     }
 
-    var svc = carOf().services.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+    var svc=carOf().services.filter(function(s){
+      return (!f.kind || f.kind==='service') && localFilterDate(s.date,f,mk,true) &&
+        localFilterMatches(f.q,['صيانة',s.what,s.date,s.cost,fmt(s.cost),s.odo,s.dueKm,s.dueDate]);
+    }).sort(function(x,y){return x.date<y.date?1:-1;});
+    var filteredSpend=localFilterSum(rows,function(r){return r.exp.amount;})+localFilterSum(svc,function(s){return s.cost;});
+    localFilterResult('car',rows.length+' تفويلة · '+svc.length+' صيانة · '+rd2.length+' قراءة عداد · '+fmt(filteredSpend)+' ج.م');
     if (el.carSvcEmpty) {
       el.carSvcEmpty.hidden = svc.length > 0;
-      el.carSvcEmpty.textContent = 'مفيش صيانة مسجلة. سجّل أي صيانة عملتها وتكلفتها.';
+      el.carSvcEmpty.textContent = f.active ? 'مفيش صيانات مطابقة.' : 'مفيش صيانة مسجلة. سجّل أي صيانة عملتها وتكلفتها.';
     }
     if (el.carSvcList) {
       el.carSvcList.innerHTML = svc.map(function (s) {
@@ -1152,15 +1167,20 @@
 
   function renderIncome() {
     var mk = viewMonth;
-    var list = (state.incomes || []).filter(function (x) { return x.date.slice(0, 7) === mk; })
-      .sort(function (x, y) { return x.date < y.date ? 1 : (x.date > y.date ? -1 : 0); });
+    var monthList=(state.incomes||[]).filter(function(x){return x.date.slice(0,7)===mk;});
+    var f=localFilterValues('inc');
+    var list=(state.incomes||[]).filter(function(x){
+      return localFilterDate(x.date,f,mk,false) && (!f.kind || x.label===f.kind) &&
+        localFilterMatches(f.q,[x.label,x.note,x.date,x.amount,fmt(x.amount)]);
+    }).sort(function(x,y){return x.date<y.date?1:(x.date>y.date?-1:0);});
+    localFilterResult('inc',list.length+' نتيجة · '+fmt(localFilterSum(list,function(e){return e.amount;}))+' ج.م');
     var total = incomeTotal(mk);
     var spent = monthStats(mk).total;
     var left = Math.round((total - spent) * 100) / 100;
     if (el.incMonthLabel) el.incMonthLabel.textContent = monthName(mk);
     if (el.incMonthLabel2) el.incMonthLabel2.textContent = monthName(mk);
     if (el.incTotal) el.incTotal.textContent = fmt(total);
-    if (el.incCount) el.incCount.textContent = String(list.length);
+    if (el.incCount) el.incCount.textContent = String(monthList.length);
     if (el.incListCount) el.incListCount.textContent = list.length ? (list.length + ' دخل') : '';
     if (el.incLeft) {
       el.incLeft.textContent = total > 0 ? (fmt(left) + ' ج.م') : '-';
@@ -1173,7 +1193,7 @@
     }
     if (el.incEmpty) {
       el.incEmpty.hidden = list.length > 0;
-      el.incEmpty.textContent = 'مفيش دخل مسجل في ' + monthName(mk) + '. ضيف راتبك أو أي دخل الشهر ده.';
+      el.incEmpty.textContent = f.active ? 'مفيش دخل مطابق للفلتر.' : 'مفيش دخل مسجل في ' + monthName(mk) + '. ضيف راتبك أو أي دخل الشهر ده.';
     }
     if (el.incList) {
       el.incList.innerHTML = list.map(function (x) {
@@ -1263,9 +1283,13 @@
 
   function renderRec() {
     if (!el.recList) return;
-    var list = state.recurring || [];
+    var f=localFilterValues('rec');
+    var list=(state.recurring||[]).filter(function(r){
+      return (!f.kind || f.kind===(r.on===false?'off':'on')) && localFilterMatches(f.q,[catById(r.cat).name,r.note,r.amount,fmt(r.amount)]);
+    });
+    localFilterResult('rec',list.length+' نتيجة · '+fmt(localFilterSum(list,function(r){return r.amount;}))+' ج.م');
     if (!list.length) {
-      el.recList.innerHTML = '<p class="empty">مفيش حاجة متكررة. ضيف الأقساط والاشتراكات مرة واحدة وهتتسجل لوحدها كل شهر في يومها.</p>';
+      el.recList.innerHTML = f.active ? '<p class="empty">مفيش مصروفات متكررة مطابقة.</p>' : '<p class="empty">مفيش حاجة متكررة. ضيف الأقساط والاشتراكات مرة واحدة وهتتسجل لوحدها كل شهر في يومها.</p>';
       return;
     }
     el.recList.innerHTML = list.map(function (r) {
@@ -1329,29 +1353,122 @@
     for (var k in byCat) if (byCat[k] > topVal) { topVal = byCat[k]; topId = k; }
     el.statTop.textContent = topId ? catById(topId).name : '-';
 
+    var selected=localFilterExpenses('sum',state.expenses);
+    var selectedTotal=localFilterSum(selected,function(e){return e.amount;});
+    var selectedCats=Object.create(null);
+    selected.forEach(function(e){selectedCats[e.cat]=(selectedCats[e.cat]||0)+Math.round(e.amount*100);});
+    localFilterResult('sum',selected.length+' نتيجة · '+fmt(selectedTotal)+' ج.م');
     var rows = CATS.map(function (c) {
-      var v = byCat[c.id] || 0;
+      var v = (selectedCats[c.id] || 0)/100;
       return { c: c, v: v };
     }).filter(function (r) { return r.v > 0; })
       .sort(function (a, b) { return b.v - a.v; });
 
     if (!rows.length) {
-      el.breakdown.innerHTML = '<p class="empty">مفيش مصروفات في ' + esc(monthName(viewMonth)) + '.</p>';
+      el.breakdown.innerHTML = localFilterValues('sum').active ? '<p class="empty">مفيش نتائج مطابقة للفلتر.</p>' : '<p class="empty">مفيش مصروفات في ' + esc(monthName(viewMonth)) + '.</p>';
       return;
     }
     el.breakdown.innerHTML = rows.map(function (r) {
-      var pct = total > 0 ? Math.round(r.v / total * 100) : 0;
+      var pct = selectedTotal > 0 ? Math.round(r.v / selectedTotal * 100) : 0;
       return '<div class="bd"><div class="bd-top"><b>' + r.c.em + ' ' + esc(r.c.name) +
         '</b><span>' + fmt(r.v) + ' ج.م · ' + pct + '%</span></div>' +
         '<div class="bar"><i style="width:' + Math.max(pct, 3) + '%"></i></div></div>';
     }).join('');
   }
 
+
+  /* Local filters: read only, never persisted. */
+  function localFilterText(value) {
+    return String(value == null ? '' : value).toLowerCase().trim()
+      .replace(/[أإآ]/g, 'ا').replace(/ى/g,'ي').replace(/[\u064b-\u065f\u0640]/g,'')
+      .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));})
+      .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));});
+  }
+  function localFilterMatches(query, values) {
+    var q=localFilterText(query), hay=localFilterText(values.join(' '));
+    return !q || q.split(/\s+/).every(function(term){return hay.indexOf(term)>=0;});
+  }
+  function localFilterValues(prefix) {
+    var f={};
+    ['q','cat','pay','kind','from','to','min','max'].forEach(function(k){
+      var node=document.getElementById('lf-'+prefix+'-'+k);
+      f[k]=node ? String(node.value || '').trim() : '';
+    });
+    f.hasDates=Boolean(f.from || f.to);
+    f.invalid=Boolean(f.from && f.to && f.from>f.to) ||
+      (f.min!=='' && f.max!=='' && Number(f.min)>Number(f.max));
+    f.active=Boolean(f.q || f.cat || f.pay || f.kind || f.hasDates || f.min!=='' || f.max!=='');
+    return f;
+  }
+  function localFilterDate(date,f,month,allHistory) {
+    if(f.invalid || !date) return false;
+    if(f.hasDates) return (!f.from || date>=f.from) && (!f.to || date<=f.to);
+    return allHistory || date.slice(0,7)===month;
+  }
+  function localFilterAmount(amount,f) {
+    return !f.invalid && (f.min==='' || amount>=Number(f.min)) && (f.max==='' || amount<=Number(f.max));
+  }
+  function localFilterExpenses(prefix,items) {
+    var f=localFilterValues(prefix);
+    return items.filter(function(e){
+      return localFilterDate(e.date,f,viewMonth,false) && localFilterAmount(e.amount,f) &&
+        (!f.cat || e.cat===f.cat) && (!f.pay || e.pay===f.pay) &&
+        localFilterMatches(f.q,[e.note,e.product,catById(e.cat).name,e.pay,e.date,expenseActualDate(e),e.amount,fmt(e.amount)]);
+    });
+  }
+  function localFilterSum(rows,amount) {
+    return rows.reduce(function(total,row){return total+Math.round((Number(amount(row))||0)*100);},0)/100;
+  }
+  function localFilterResult(prefix,text) {
+    var node=document.getElementById('lf-'+prefix+'-result');
+    if(node) node.textContent=localFilterValues(prefix).invalid ? 'راجع ترتيب التاريخ أو المبلغ من الأقل للأكبر.' : text;
+  }
+  var lastFilterPrices=null;
+  function initializeLocalFilters() {
+    function options(prefix,field,rows) {
+      var node=document.getElementById('lf-'+prefix+'-'+field);
+      if(!node) return;
+      rows.forEach(function(row){
+        var option=document.createElement('option');option.value=row[0];option.textContent=row[1];node.appendChild(option);
+      });
+    }
+    options('exp','cat',CATS.map(function(c){return [c.id,c.name];}));
+    options('sum','cat',CATS.map(function(c){return [c.id,c.name];}));
+    options('exp','pay',PAYS.map(function(p){return [p,p];}));
+    options('inc','kind',INCOME_KINDS.map(function(k){return [k,k];}));
+    function refresh(prefix) {
+      if(prefix==='exp') renderList();
+      else if(prefix==='inc') renderIncome();
+      else if(prefix==='car') renderCarHistory(viewMonth);
+      else if(prefix==='prod') renderProducts();
+      else if(prefix==='sum') renderTotals();
+      else if(prefix==='rec') renderRec();
+      else if((prefix==='gold'||prefix==='fx') && lastFilterPrices) renderPrices(lastFilterPrices);
+    }
+    document.addEventListener('input',function(ev){
+      var panel=ev.target.closest ? ev.target.closest('[data-local-filter]') : null;
+      if(panel && ev.target.tagName==='INPUT') refresh(panel.getAttribute('data-local-filter'));
+    });
+    document.addEventListener('change',function(ev){
+      var panel=ev.target.closest ? ev.target.closest('[data-local-filter]') : null;
+      if(panel && ev.target.tagName==='SELECT') refresh(panel.getAttribute('data-local-filter'));
+    });
+    document.addEventListener('click',function(ev){
+      var clear=ev.target.closest ? ev.target.closest('[data-clear-filter]') : null;
+      if(!clear) return;
+      var prefix=clear.getAttribute('data-clear-filter'), panel=clear.closest('[data-local-filter]');
+      if(!panel) return;
+      panel.querySelectorAll('input,select').forEach(function(node){node.value='';});
+      refresh(prefix);
+    });
+  }
+
   function renderList() {
-    var items = sorted().filter(function (e) { return monthOf(e) === viewMonth; });
+    var items=localFilterExpenses('exp',sorted()), f=localFilterValues('exp');
+    localFilterResult('exp',items.length+' نتيجة · '+fmt(localFilterSum(items,function(e){return e.amount;}))+' ج.م');
     el.listCount.textContent = items.length ? items.length + ' مصروف' : '';
     el.empty.hidden = items.length > 0;
-    el.empty.textContent = viewMonth === thisMonth()
+    el.empty.textContent = f.active ? 'مفيش مصروفات مطابقة للفلتر.' : viewMonth === thisMonth()
       ? 'لسه مفيش مصروفات مسجلة. ابدأ بأول واحد من فوق.'
       : 'مفيش مصروفات في ' + monthName(viewMonth) + '. جرّب شهر تاني من فوق.';
     el.list.innerHTML = items.map(function (e) {
@@ -1429,6 +1546,7 @@
     if (el.prodCount) el.prodCount.textContent = String(list.length);
 
     if (!list.length) {
+      localFilterResult('prod','0 نتيجة');
       el.prodBox.innerHTML = '';
       if (el.prodTop) el.prodTop.textContent = 'لسه مفيش منتجات في ' + monthName(viewMonth) + '.';
       if (el.prodEmpty) {
@@ -1451,6 +1569,10 @@
         ' · ' + fmt(top.spend) + ' ج.م';
     }
 
+    var f=localFilterValues('prod');
+    list=list.filter(function(p){return localFilterMatches(f.q,[p.name,p.spend,fmt(p.spend),p.unitOrder.join(' ')]);});
+    localFilterResult('prod',list.length+' نتيجة · '+fmt(localFilterSum(list,function(p){return p.spend;}))+' ج.م');
+    if(!list.length && el.prodEmpty){el.prodEmpty.hidden=false;el.prodEmpty.textContent='مفيش منتجات مطابقة للفلتر.';}
     el.prodBox.innerHTML = list.map(function (p) {
       var chips = p.unitOrder.map(function (u) {
         return '<span class="pu-chip">' + esc(fmtQty(p.units[u].qty) + ' ' + u) + ' · ' + esc(fmt(p.units[u].spend)) + ' ج.م</span>';
@@ -2306,18 +2428,22 @@
 
   function renderPrices(p) {
     if (!p || !p.gold) throw new Error('bad');
-    var g = p.gold;
-    var rows = [];
-    if (g.g24) rows.push(priceRow('عيار 24', fmt(g.g24), 'ج.م / جرام'));
-    if (g.g21) rows.push(priceRow('عيار 21', fmt(g.g21), 'ج.م / جرام'));
-    if (g.g18) rows.push(priceRow('عيار 18', fmt(g.g18), 'ج.م / جرام'));
-    if (g.pound) rows.push(priceRow('الجنيه الذهب', fmt(g.pound), 'ج.م'));
-    if (g.ounce_usd) rows.push(priceRow('الأونصة عالمي', fmt(g.ounce_usd), '$'));
-    el.goldRows.innerHTML = rows.join('');
+    lastFilterPrices=p;
+    var g=p.gold, goldFilter=localFilterValues('gold');
+    var rows=[
+      ['عيار 24',g.g24,'ج.م / جرام','24k'],['عيار 21',g.g21,'ج.م / جرام','21k'],
+      ['عيار 18',g.g18,'ج.م / جرام','18k'],['الجنيه الذهب',g.pound,'ج.م','pound'],
+      ['الأونصة عالمي',g.ounce_usd,'$','ounce']
+    ].filter(function(row){return row[1]&&localFilterMatches(goldFilter.q,[row[0],row[3]]);});
+    localFilterResult('gold',rows.length+' نتيجة');
+    el.goldRows.innerHTML=rows.map(function(row){return priceRow(row[0],fmt(row[1]),row[2]);}).join('');
 
     var fx = p.fx || {};
     var usd = fxDelta(p);
-    el.fxRows.innerHTML = Object.keys(FX_NAMES).filter(function (k) { return fx[k]; }).map(function (k) {
+    var fxFilter = localFilterValues('fx');
+    var currencyKeys=Object.keys(FX_NAMES).filter(function(k){return fx[k] && localFilterMatches(fxFilter.q,[FX_NAMES[k],k]);});
+    localFilterResult('fx',currencyKeys.length+' نتيجة');
+    el.fxRows.innerHTML = currencyKeys.map(function (k) {
       if (k !== 'USD' || !usd) return priceRow(FX_NAMES[k], fmt(fx[k]), 'ج.م');
       var cls = 'prow has-delta' + (usd.alert ? ' palert ' + usd.tone : '');
       return '<div class="' + cls + '">' +
@@ -2361,6 +2487,7 @@
   }
 
   function pricesUnavailable() {
+    lastFilterPrices=null;localFilterResult('gold','');localFilterResult('fx','');
     el.goldRows.innerHTML = '';
     el.fxRows.innerHTML = '';
     if (el.fxAlert) { el.fxAlert.hidden = true; el.fxAlert.textContent = ''; }
@@ -3415,6 +3542,7 @@
   if (el.cfPpl) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
   if (el.csDate) el.csDate.value = todayISO();
   if (el.crDate) el.crDate.value = todayISO();
+  initializeLocalFilters();
   renderIncChips();
   renderChips();
   runRecurring();
