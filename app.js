@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '52';
+  var VERSION = '53';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -1629,6 +1629,95 @@
     return (d > 0 ? 'زاد ' : 'قل ') + fmt(Math.abs(d)) + ' ج.م (' + pct + '%).';
   }
 
+
+  /* ---------- monthly spending insights (local records, integer piastres) ---------- */
+  function computeSpendingInsights(expenses, year, today) {
+    var byMonth=Object.create(null), allCats=Object.create(null), total=0, count=0;
+    var current=today.slice(0,7);
+    function ranked(cats) {
+      return Object.keys(cats).map(function(id){return {id:id,cents:cats[id]};})
+        .sort(function(a,b){return b.cents-a.cents || a.id.localeCompare(b.id);});
+    }
+    (expenses||[]).forEach(function(e){
+      if(!e || !isISO(e.date) || e.date.slice(0,4)!==year) return;
+      var mk=monthOf(e), date=expenseActualDate(e), cents=Math.round(Number(e.amount)*100);
+      if(mk>current || !isISO(date) || date>today || !isFinite(cents) || cents<=0) return;
+      var cat=catById(e.cat).id===e.cat ? e.cat : 'other';
+      if(!byMonth[mk]) byMonth[mk]={key:mk,cents:0,count:0,cats:Object.create(null)};
+      var rec=byMonth[mk];
+      rec.cents+=cents;rec.count++;rec.cats[cat]=(rec.cats[cat]||0)+cents;
+      allCats[cat]=(allCats[cat]||0)+cents;total+=cents;count++;
+    });
+    var months=Object.keys(byMonth).sort().map(function(key){
+      var m=byMonth[key], partial=key===current, days=partial?Number(today.slice(8,10)):daysInMonth(key);
+      var top=ranked(m.cats)[0];
+      return {key:key,total:m.cents/100,count:m.count,days:days,partial:partial,
+        daily:days>0?Math.round(m.cents/days)/100:0,
+        top:top?{id:top.id,amount:top.cents/100,share:Math.round(top.cents/m.cents*100)}:null};
+    });
+    var ended=months.filter(function(m){return !m.partial;});
+    var endedCents=ended.reduce(function(sum,m){return sum+Math.round(m.total*100);},0);
+    var rankedCats=ranked(allCats).map(function(c){return {id:c.id,amount:c.cents/100,
+      share:total?Math.round(c.cents/total*100):0};});
+    return {months:months, recordedMonths:months.length, endedMonths:ended.length, count:count,
+      total:total/100, average:ended.length?Math.round(endedCents/ended.length)/100:null,
+      averageAll:months.length?Math.round(total/months.length)/100:null,
+      topCategories:rankedCats, highest:months.slice().sort(function(a,b){return b.total-a.total || a.key.localeCompare(b.key);})[0]||null};
+  }
+
+  function renderSpendingInsights() {
+    var panel=document.getElementById('spendingInsights'), pick=document.getElementById('insightsYear'),
+        body=document.getElementById('insightsBody');
+    if(!panel || !pick || !body) return;
+    var today=todayISO(), years=Object.create(null);
+    years[today.slice(0,4)]=true;years[viewMonth.slice(0,4)]=true;
+    state.expenses.forEach(function(e){if(isISO(e.date)) years[e.date.slice(0,4)]=true;});
+    var keys=Object.keys(years).sort().reverse(), before=pick.value;
+    if(pick.getAttribute('data-years')!==keys.join(',')){
+      pick.innerHTML=keys.map(function(y){return '<option value="'+esc(y)+'">'+esc(y)+'</option>';}).join('');
+      pick.setAttribute('data-years',keys.join(','));
+      pick.value=keys.indexOf(before)>=0?before:viewMonth.slice(0,4);
+    }
+    var year=keys.indexOf(pick.value)>=0?pick.value:viewMonth.slice(0,4);
+    var d=computeSpendingInsights(state.expenses,year,today);
+    var money=function(n){return fmt(n)+' ج.م';};
+    if(!d.months.length){
+      body.innerHTML='<p class="empty">مفيش مصروفات مسجلة في سنة '+esc(year)+' لحد النهارده.</p>';
+      return;
+    }
+    var top=d.topCategories[0], topCat=top?catById(top.id):null;
+    var avg=d.average===null ? '—' : money(d.average);
+    var avgHint=d.endedMonths?('على '+d.endedMonths+' شهر انتهوا وفيهم تسجيلات'):'لسه مفيش شهر انتهى وفيه تسجيلات';
+    var topMarkup=topCat?esc(topCat.em+' '+topCat.name):'—';
+    var html='<div class="si-kpis">'+
+      '<article class="si-kpi"><span>متوسط الشهر</span><b>'+avg+'</b><small>'+avgHint+'</small></article>'+
+      '<article class="si-kpi"><span>إجمالي الصرف المسجل</span><b>'+money(d.total)+'</b><small>'+d.recordedMonths+' شهر · '+d.count+' مصروف</small></article>'+
+      '<article class="si-kpi si-top"><span>أكبر تصنيف في السنة المختارة</span><b>'+topMarkup+'</b><small>'+
+        (top?money(top.amount)+' · '+top.share+'% من الإجمالي':'')+'</small></article></div>';
+    html+='<p class="hint si-average">متوسط كل الشهور اللي فيها تسجيلات (شامل الشهر الحالي لحد اليوم): <b>'+money(d.averageAll)+'</b>.</p>';
+    if(d.highest) html+='<p class="hint si-average">أعلى شهر مسجل: <b>'+esc(monthName(d.highest.key))+' · '+money(d.highest.total)+'</b>'+(d.highest.partial?' (لحد اليوم)':'')+'.</p>';
+    html+='<h3 class="si-subtitle">مقارنة الشهور</h3><div class="si-months">';
+    var peak=d.highest?d.highest.total:0;
+    d.months.slice().reverse().forEach(function(m){
+      var cat=m.top?catById(m.top.id):null, width=peak>0?Math.round(m.total/peak*100):0;
+      html+='<article class="si-month'+(m.key===viewMonth?' si-selected':'')+'">'+
+        '<div class="si-month-head"><b>'+esc(monthName(m.key))+(m.partial?' <small>لحد اليوم</small>':'')+
+        '</b><strong>'+money(m.total)+'</strong></div>'+
+        '<div class="si-track" aria-hidden="true"><i style="width:'+width+'%"></i></div>'+
+        '<div class="si-month-info"><span>متوسط اليوم <b>'+money(m.daily)+'</b></span>'+
+        '<span>أكبر تصنيف <b>'+(cat?esc(cat.em+' '+cat.name):'—')+'</b>'+
+        (m.top?' · '+money(m.top.amount)+' ('+m.top.share+'%)':'')+'</span></div>'+
+        '<small class="muted">'+m.count+' مصروف · '+m.days+' يوم في حساب المتوسط</small></article>';
+    });
+    html+='</div><h3 class="si-subtitle">أكبر 3 تصنيفات في السنة المختارة</h3><div class="si-cats">';
+    d.topCategories.slice(0,3).forEach(function(c){
+      var cat=catById(c.id);
+      html+='<div class="si-cat"><span>'+esc(cat.em+' '+cat.name)+'</span><b>'+money(c.amount)+' · '+c.share+'%</b></div>';
+    });
+    html+='</div><details class="bp-details si-method"><summary>بيتحسب إزاي؟</summary><p class="hint">الحساب حسب الشهر اللي خصصته للمصروف في التطبيق. بنستبعد المصروفات اللي تاريخها الفعلي بعد النهارده، والشهور اللي مفيهاش تسجيلات مش بتتحسب كصفر. متوسط الشهور المنتهية مش شامل الشهر الحالي، ومتوسط اليوم على عدد أيام الشهر أو الأيام المنقضية إذا لسه شغال. كل تصنيفات المصروفات المسجلة داخلة في الحساب، بما فيها الأقساط والادخار، والنتيجة مستقلة عن فلاتر باقي الملخص.</p></details>';
+    body.innerHTML=html;
+  }
+
   function renderReport() {
     if (!el.reportBox) return;
     var now = monthStats(viewMonth);
@@ -1819,7 +1908,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderBudgetPlan(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
+  function renderAll() { renderTotals(); renderBudgetPlan(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderSpendingInsights(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
 
   function meDismissed() {
     try { return localStorage.getItem('masrofy_me_dismiss') || ''; } catch (e) { return ''; }
@@ -3574,6 +3663,8 @@
   if (el.csDate) el.csDate.value = todayISO();
   if (el.crDate) el.crDate.value = todayISO();
   initializeLocalFilters();
+  var insightsPick=document.getElementById('insightsYear');
+  if(insightsPick) insightsPick.addEventListener('change',renderSpendingInsights);
   renderIncChips();
   renderChips();
   runRecurring();
