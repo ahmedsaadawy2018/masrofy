@@ -1,0 +1,24 @@
+/* Masrofy local places. All selectors scoped to the Maps view. */
+#view-maps .maps-hero{display:grid;gap:8px;background:linear-gradient(135deg,var(--brand-soft),var(--card));}
+#view-maps .maps-hero h2{font-size:22px}
+#view-maps .maps-kicker{font-size:12px;font-weight:800;color:var(--brand)}
+#view-maps .maps-stats{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+#view-maps .maps-stats strong{color:var(--brand);font-size:26px;line-height:1}
+#view-maps #mapsForm{display:grid;gap:7px}
+#view-maps #mapsNote{resize:vertical;min-height:70px}
+#view-maps .maps-coords{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
+#view-maps .maps-coords input{margin-top:5px;min-width:0;font-variant-numeric:tabular-nums}
+#view-maps .maps-locate{margin:6px 0 1px;color:var(--brand);border-color:var(--brand)}
+#view-maps .maps-status{margin:0;font-size:13px;color:var(--brand);min-height:1.3em;line-height:1.5}
+#view-maps .maps-status[data-error="true"]{color:var(--danger)}
+#view-maps .maps-item{display:grid;gap:9px;border-top:1px solid var(--line);padding:16px 0 4px}
+#view-maps .maps-item:first-child{margin-top:12px}
+#view-maps .maps-item h3{font-size:16px;margin:0;overflow-wrap:anywhere}
+#view-maps .maps-item p{font-size:13px;line-height:1.6;margin:0;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+#view-maps .maps-item .maps-coordinate{font-variant-numeric:tabular-nums;text-align:right}
+#view-maps .maps-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#view-maps .maps-actions button{margin:0;min-height:44px;font-size:13px}
+#view-maps .maps-actions .maps-external{grid-column:1/-1;color:var(--brand)}
+#view-maps .maps-actions .maps-delete{color:var(--danger)}
+#view-maps .maps-status:empty{display:none}
+#view-maps [hidden]{display:none!important}

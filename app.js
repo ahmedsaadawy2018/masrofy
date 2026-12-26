@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '48';
+  var VERSION = '49';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -115,6 +115,10 @@
     carReadList: document.getElementById('carReadList'),
     carReadEmpty: document.getElementById('carReadEmpty'),
     csDate: document.getElementById('csDate'),
+    csIntervalKm: document.getElementById('csIntervalKm'),
+    csIntervalMonths: document.getElementById('csIntervalMonths'),
+    csCancel: document.getElementById('csCancel'),
+    carDueList: document.getElementById('carDueList'),
     csWhat: document.getElementById('csWhat'),
     csCost: document.getElementById('csCost'),
     csOdo: document.getElementById('csOdo'),
@@ -409,8 +413,10 @@
   }
 
   function normalizeCar(raw) {
-    var out = { fills: [], services: [], readings: [] };
+    var out = { fills: [], services: [], readings: [], fuelRate: 0 };
     if (!raw || typeof raw !== 'object') return out;
+    var configured = parseFloat(raw.fuelRate);
+    out.fuelRate = isFinite(configured) && configured >= 1 && configured <= 50 ? configured : 0;
     (Array.isArray(raw.fills) ? raw.fills : []).forEach(function (f) {
       if (!f || typeof f !== 'object') return;
       var litres = Math.round((parseFloat(f.litres) || 0) * 100) / 100;
@@ -425,6 +431,8 @@
         ppl: Math.round((parseFloat(f.ppl) || (total / litres)) * 100) / 100,
         total: total,
         km: isFinite(km) && km > 0 ? Math.round(km) : 0,
+        estimateRate: parseFloat(f.estimateRate) >= 1 && parseFloat(f.estimateRate) <= 50 ? parseFloat(f.estimateRate) : 0,
+        estimatedKm: parseFloat(f.estimateRate) >= 1 && parseFloat(f.estimateRate) <= 50 ? Math.round(litres * 100 / parseFloat(f.estimateRate)) : 0,
         odo: isFinite(odo) && odo > 0 ? Math.round(odo) : 0
       });
     });
@@ -592,23 +600,110 @@
     return { text: Math.round(d.litres / dist.km * 100 * 10) / 10 + ' لتر/100كم', ok: true };
   }
 
-  function carNextDue() {
-    var odo = carLatestOdo();
-    var best = null;
-    carOf().services.forEach(function (s) {
-      if (s.dueKm > 0) {
-        var rem = s.dueKm - odo;
-        if (rem > 0 && (!best || best.type !== 'km' || rem < best.rem)) {
-          best = { type: 'km', rem: rem, km: s.dueKm, what: s.what };
-        }
-      }
-      if (s.dueDate && s.dueDate >= todayISO()) {
-        if (!best || (best.type === 'date' && s.dueDate < best.date)) {
-          best = best && best.type === 'km' ? best : { type: 'date', date: s.dueDate, what: s.what };
-        }
-      }
+  function maintenanceKey(what) {
+    return String(what || '').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0640]/g,'').replace(/\s+/g,' ');
+  }
+  function maintenanceDays(date, today) {
+    var diff = (Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000;
+    return isFinite(diff) ? diff : null;
+  }
+  function maintenanceAddMonths(date, months) {
+    var p = date.split('-').map(Number);
+    var stamp = new Date(Date.UTC(p[0], p[1] - 1 + months, 1));
+    if (!isFinite(stamp.getTime())) return '';
+    var limit = new Date(Date.UTC(stamp.getUTCFullYear(), stamp.getUTCMonth() + 1, 0)).getUTCDate();
+    return stamp.getUTCFullYear() + '-' + pad(stamp.getUTCMonth() + 1) + '-' + pad(Math.min(p[2], limit));
+  }
+  function maintenanceSchedule(services, odo, today) {
+    var latest = Object.create(null);
+    services.forEach(function(s) {
+      if (!s || !s.what) return;
+      var key = maintenanceKey(s.what);
+      if (!latest[key] || s.date >= latest[key].date) latest[key] = s;
     });
-    return best;
+    return Object.keys(latest).map(function(key) {
+      var s = latest[key];
+      var km = s.dueKm > 0 && odo > 0 ? s.dueKm - odo : null;
+      var days = s.dueDate ? maintenanceDays(s.dueDate,today) : null;
+      if (!(s.dueKm > 0) && days === null) return null;
+      var status = (km !== null && km < 0) || (days !== null && days < 0) ? 'overdue'
+        : (km === 0 || days === 0) ? 'due'
+        : (km !== null && km <= 500) || (days !== null && days <= 14) ? 'near'
+        : km !== null || days !== null ? 'later' : 'unknown';
+      return { service:s, km:km, days:days, status:status };
+    }).filter(Boolean).sort(function(a,b) {
+      var order={overdue:0,due:1,near:2,later:3,unknown:4};
+      function priority(d) {
+        return Math.min(d.km === null ? Infinity : d.km / 500, d.days === null ? Infinity : d.days / 14);
+      }
+      return order[a.status]-order[b.status] || priority(a)-priority(b);
+    });
+  }
+  function maintenanceLabel(d) {
+    var bits=[];
+    if (d.km !== null) bits.push(d.km < 0 ? 'متأخرة ' + fmt(-d.km) + ' كم' : d.km === 0 ? 'مستحقة بالعداد' : 'فاضل ' + fmt(d.km) + ' كم');
+    if (d.days !== null) bits.push(d.days < 0 ? 'متأخرة ' + fmt(-d.days) + ' يوم' : d.days === 0 ? 'مستحقة اليوم' : 'فاضل ' + fmt(d.days) + ' يوم');
+    if (!bits.length) return 'سجّل قراءة العداد';
+    return bits.join(' · ');
+  }
+  // النتيجة مدى تقريبي للوقود المضاف وليست قراءة العداد أو مسافة فعلية.
+  function fuelEstimate(total, price, rate, litresOverride) {
+    if (!(total > 0) || !(price > 0) || !(rate >= 1 && rate <= 50)) return null;
+    var litres = litresOverride > 0 ? litresOverride : total / price;
+    var rawKm = litres * 100 / rate;
+    if (!isFinite(rawKm) || rawKm <= 0) return null;
+    return { litres: Math.round(litres * 100) / 100, km: Math.round(rawKm),
+      cpk: Math.round(total / rawKm * 100) / 100 };
+  }
+
+  function fuelRateBasis() {
+    var manual = Number(carOf().fuelRate);
+    if (manual >= 1 && manual <= 50) return { rate: manual, source: 'متوسط الاستهلاك اللي حددته' };
+    var measured = carStats().avg;
+    if (measured >= 1 && measured <= 50) return { rate: measured, source: 'متوسط سجل العداد عندك' };
+    return { rate: 8, source: 'افتراض مبدئي 8 لتر/100 كم؛ عدّله حسب عربيتك' };
+  }
+
+  function storedFuelEstimate(row) {
+    var d = row.d;
+    if (!d || !(d.litres > 0) || !(d.ppl > 0)) return null;
+    var basis = d.estimateRate >= 1 && d.estimateRate <= 50 ? {rate:d.estimateRate, source:'متوسط استهلاك وقت التفويلة'} : fuelRateBasis();
+    return fuelEstimate(row.exp.amount, d.ppl, basis.rate, d.litres);
+  }
+
+  function renderFuelEstimate() {
+    var preview = document.getElementById('fuelEstimatePreview');
+    if (!preview || !el.cfTotal || !el.cfPpl) return;
+    var basis = fuelRateBasis();
+    var typed = el.cfLitres && el.cfLitres.dataset.touched ? parseAmount(el.cfLitres.value) : 0;
+    var total = parseAmount(el.cfTotal.value);
+    var price = parseAmount(el.cfPpl.value);
+    var estimate = fuelEstimate(total, price, basis.rate, typed);
+    var rateLabel = document.getElementById('fuelRateBasis');
+    if (rateLabel) rateLabel.textContent = fmt(basis.rate) + ' لتر/100 كم · ' + basis.source;
+    var rateInput = document.getElementById('fuelRateInput');
+    if (rateInput && document.activeElement !== rateInput) rateInput.value = carOf().fuelRate > 0 ? String(carOf().fuelRate) : '';
+    var priceLabel = document.getElementById('fuelPriceLabel');
+    if (priceLabel) priceLabel.textContent = (price > 0 ? fmt(price) : '24.50') + ' ج.م/لتر';
+    preview.innerHTML = estimate
+      ? '<div class="fuel-grid"><div><span>كمية الوقود</span><b>' + fmt(estimate.litres) + ' لتر</b></div>' +
+        '<div><span>مدى سير تقديري</span><b>≈ ' + fmt(estimate.km) + ' كم</b></div>' +
+        '<div><span>تكلفة الكيلو التقديرية</span><b>' + fmt(estimate.cpk) + ' ج.م</b></div></div>'
+      : '<p class="hint">اكتب المبلغ المدفوع، واللترات والكيلومترات هتتحسب تلقائيًا.</p>';
+    var month = document.getElementById('carEstimatedMonth');
+    if (month) {
+      var n = 0, count = 0;
+      carFillRows().forEach(function(row) {
+        if (monthOf(row.exp) !== viewMonth) return;
+        var v = storedFuelEstimate(row);
+        if (v) { n += v.km; count++; }
+      });
+      month.textContent = count ? ('≈ ' + fmt(n) + ' كم') : '-';
+    }
+  }
+
+  function carNextDue() {
+    return maintenanceSchedule(carOf().services, carLatestOdo(), todayISO())[0] || null;
   }
 
   function carKmInMonth(mk) {
@@ -655,18 +750,26 @@
         if (lfWaiting) noteTxt += ' · ' + lfCons + ' لتر/100كم · ' + fmt(lfCpk) + ' ج.م/كم';
         noteTxt += '.';
       } else {
-        noteTxt = 'مفيش تفويلة اتقفلت بقراءة اللي بعدها. سجّل التفويلة الجاية عشان أحسب المسافة والاستهلاك.';
+        noteTxt = 'المسافة الفعلية تحتاج قراءة عداد، لكن تقدر تسجّل التفويلات بالمبلغ فقط وتشوف المدى التقديري للوقود.';
       }
       el.carAvgNote.textContent = noteTxt;
     }
     if (el.carDue) {
       if (!due) el.carDue.textContent = 'مفيش صيانة محددة';
-      else if (due.type === 'km') el.carDue.textContent = due.what + ' عند ' + fmt(due.km) + ' كم (فاضل ' + fmt(due.rem) + ')';
-      else el.carDue.textContent = due.what + ' في ' + labelDate(due.date);
+      else el.carDue.textContent = due.service.what + ' · ' + maintenanceLabel(due);
+    }
+    if (el.carDueList) {
+      var reminders = maintenanceSchedule(carOf().services, odo, todayISO());
+      el.carDueList.innerHTML = reminders.length ? reminders.map(function (d) {
+        var info = [];
+        if (d.service.dueKm > 0) info.push('عند ' + fmt(d.service.dueKm) + ' كم');
+        if (d.service.dueDate) info.push(d.service.dueDate.split('-').reverse().join('/'));
+        return '<li class="maintenance-reminder"><span><strong>' + esc(d.service.what) + '</strong><br><small>' + esc(info.join(' · ')) + '</small></span><span class="maintenance-status ' + d.status + '">' + esc(maintenanceLabel(d)) + '</span></li>';
+      }).join('') : '<li class="muted">حدد ميعاد أو مسافة في سجل الصيانة عشان تظهر هنا.</li>';
     }
 
-    if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(lastFuelPrice());
-    if (el.cfLitres && !el.cfLitres.dataset.touched) el.cfLitres.value = '';
+    if (el.cfPpl && !el.cfPpl.value) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
+    renderFuelEstimate();
 
     var rows = carFillRows();
     var rd2 = carOf().readings.slice().sort(function (x, y) { return x.date < y.date ? 1 : -1; });
@@ -699,8 +802,9 @@
         if (d && d.ppl > 0) bits.push(fmt(d.ppl) + ' ج/لتر');
         if (d && d.odo > 0) bits.push('عداد ' + fmt(d.odo));
         var tail;
+        var estimate = storedFuelEstimate(r);
         if (!d || !(d.odo > 0) || !(d.litres > 0)) {
-          tail = 'ناقص البيانات — دوس تكمّلها';
+          tail = estimate ? ('مدى تقديري ≈ ' + fmt(estimate.km) + ' كم · ' + fmt(estimate.cpk) + ' ج.م/كم (ليس قراءة عداد)') : 'ناقص البيانات — دوس تكمّلها';
         } else if (dist.state === 'waiting') {
           tail = 'مستني التفويلة الجاية عشان أحسب المسافة';
         } else if (dist.state === 'bad') {
@@ -733,7 +837,8 @@
           '<span class="em">🔧</span>' +
           '<span><span class="nm">' + esc(s.what) + '</span><br><span class="sub">' + esc(bits.join(' · ')) + '</span></span>' +
           '<span class="amt">' + fmt(s.cost) + '</span>' +
-          '<button type="button" class="del" data-carsdel="' + esc(s.id) + '" aria-label="حذف">✕</button>' +
+          '<span class="service-actions"><button type="button" class="service-edit" data-carsedit="' + esc(s.id) + '" aria-label="تعديل الصيانة">✎</button>' +
+          '<button type="button" class="del" data-carsdel="' + esc(s.id) + '" aria-label="حذف">✕</button></span>' +
           '</li>';
       }).join('');
     }
@@ -846,6 +951,100 @@
       if (arr[i].date.slice(0, 7) === mk) t += arr[i].amount;
     }
     return Math.round(t * 100) / 100;
+  }
+
+  // التخطيط محلي بالكامل: الحساب بيتعمل من السجل الحالي بدون أي اتصال بالبنك.
+  // القيم بالسنت/القرش داخل الحساب لتفادي أخطاء التقريب.
+  function computeMonthPlan(mk, today, expenses, incomes, recurring, goal) {
+    if (mk !== today.slice(0, 7)) return null;
+    var parts = mk.split('-');
+    var dim = new Date(Number(parts[0]), Number(parts[1]), 0).getDate();
+    var elapsed = Number(today.slice(8, 10));
+    var daysLeft = dim - elapsed + 1;
+    function cents(n) { return Math.max(0, Math.round(Number(n || 0) * 100)); }
+    function add(a, b) { return a + cents(b); }
+    function sameMonth(x) { return x && typeof x.date === 'string' && x.date.slice(0, 7) === mk; }
+    var income = 0, futureIncome = 0, spent = 0, planned = 0, fixedDue = 0;
+    var saved = 0, futureSaved = 0, flexible = 0, recordedRec = Object.create(null);
+    (incomes || []).forEach(function (x) {
+      if (!sameMonth(x)) return;
+      if (x.date <= today) income = add(income, x.amount);
+      else futureIncome = add(futureIncome, x.amount);
+    });
+    (expenses || []).forEach(function (x) {
+      if (!sameMonth(x)) return;
+      if (x.rec) recordedRec[x.rec] = true;
+      if (x.date <= today) {
+        spent = add(spent, x.amount);
+        if (x.cat === 'saving') saved = add(saved, x.amount);
+        else if (!x.rec) flexible = add(flexible, x.amount);
+      } else {
+        planned = add(planned, x.amount);
+        if (x.cat === 'saving') futureSaved = add(futureSaved, x.amount);
+      }
+    });
+    (recurring || []).forEach(function (r) {
+      if (!r || r.on === false || (r.from && r.from > mk) || recordedRec[r.id]) return;
+      // المتكرر اللي متسجلش في الشهر ده لسه التزام، حتى لو موعده عدّى.
+      fixedDue = add(fixedDue, r.amount);
+      if (r.cat === 'saving') futureSaved = add(futureSaved, r.amount);
+    });
+    var committed = planned + fixedDue;
+    var saveReserve = Math.max(0, cents(goal) - saved - futureSaved);
+    var available = income - spent - committed - saveReserve;
+    var expected = spent + committed + saveReserve +
+      Math.round(flexible / Math.max(1, elapsed) * Math.max(0, dim - elapsed));
+    return {
+      income: income / 100, futureIncome: futureIncome / 100,
+      spent: spent / 100, planned: planned / 100, fixedDue: fixedDue / 100,
+      committed: committed / 100, saveReserve: saveReserve / 100,
+      available: available / 100, daysLeft: daysLeft,
+      safeDaily: income > 0 ? Math.max(0, Math.floor(available / daysLeft)) / 100 : null,
+      expected: expected / 100,
+      expectedGap: income > 0 ? (income - expected) / 100 : null,
+      flexible: flexible / 100
+    };
+  }
+
+  function planForCurrentMonth() {
+    return computeMonthPlan(viewMonth, todayISO(), state.expenses, state.incomes, state.recurring, goalAmount());
+  }
+
+  function renderBudgetPlan() {
+    var slot = document.getElementById('budgetPlan');
+    if (!slot) return;
+    var plan = planForCurrentMonth();
+    slot.hidden = !plan;
+    if (!plan) return;
+    var bad = plan.income > 0 && plan.available < 0;
+    var money = function (n) { return fmt(n) + ' ج.م'; };
+    var rows = [
+      ['الدخل المسجل حتى اليوم', plan.income],
+      ['المصروفات المسجلة', plan.spent],
+      ['مصروفات والتزامات لسه مستحقة', plan.committed],
+      ['المتبقي من هدف الادخار للحجز', plan.saveReserve]
+    ];
+    var summary = plan.safeDaily === null
+      ? '<p class="bp-number">سجّل دخلك أولًا</p><p class="bp-caption">مش هنحسب حد الصرف قبل ما يبقى دخل الشهر مسجل.</p>'
+      : '<p class="bp-number' + (bad ? ' bp-bad' : '') + '">' + money(plan.safeDaily) +
+        ' <small>في اليوم</small></p>' +
+        '<p class="bp-caption">' + (bad
+          ? 'فيه عجز ' + money(-plan.available) + ' بعد حجز الالتزامات والادخار.'
+          : 'متبقي للصرف ' + money(plan.available) + ' موزعة على ' + plan.daysLeft + ' يوم (شامل النهارده).') + '</p>';
+    var detail = rows.map(function (r) {
+      return '<div class="bp-row"><span>' + r[0] + '</span><b>' + money(r[1]) + '</b></div>';
+    }).join('');
+    var forecast = plan.income > 0
+      ? '<p class="bp-caption' + (plan.expectedGap < 0 ? ' bp-bad' : '') + '">' +
+        (plan.expectedGap < 0 ? 'على المعدل الحالي ممكن تتجاوز الدخل بـ ' + money(-plan.expectedGap)
+         : 'على المعدل الحالي ممكن يتبقى ' + money(plan.expectedGap)) + '.</p>'
+      : '';
+    slot.innerHTML = '<div class="card-head"><h2>ميزانية الصرف اليومية</h2><span class="muted">💡 ' +
+      monthName(viewMonth) + '</span></div>' + summary +
+      '<div class="bp-forecast"><span>تقدير المصروفات والادخار لنهاية الشهر</span><b>' + money(plan.expected) + '</b></div>' + forecast +
+      '<details class="bp-details"><summary>تفاصيل الحساب</summary>' + detail +
+      (plan.futureIncome > 0 ? '<p class="hint">دخل مسجل بتاريخ بعد النهارده، مش محسوب كمتاح: ' + money(plan.futureIncome) + '.</p>' : '') +
+      '<p class="hint">التقدير على أساس متوسط المصروفات غير المتكررة المسجلة، مع حجز الالتزامات وهدف الادخار المتبقي. الأرقام مبنية فقط على اللي سجّلته، ومش رصيد حسابك البنكي.</p></details>';
   }
 
   function renderIncome() {
@@ -1232,11 +1431,12 @@
 
     if (days > 0 && now.total > 0) {
       var perDay = now.total / days;
-      var projected = perDay * dim;
+      var activePlan = planForCurrentMonth();
+      var projected = activePlan ? activePlan.expected : perDay * dim;
       cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2>' +
         '<span class="muted">يوم ' + days + ' من ' + dim + '</span></div>' +
         '<p class="rp-big">' + fmt(Math.round(perDay)) + ' ج.م في اليوم</p>' +
-        '<p class="rp-line">على المعدل ده، ' + name + ' هيقفل على <b>' + fmt(Math.round(projected)) + ' ج.م</b>.</p>' +
+        '<p class="rp-line">' + (activePlan ? 'تقدير المصروفات والادخار لنهاية ' + name + ' مع الالتزامات ' : 'على المعدل ده، ' + name + ' هيقفل على ') + '<b>' + fmt(Math.round(projected)) + ' ج.م</b>.</p>' +
         '</section>');
     } else if (days > 0) {
       cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2></div>' +
@@ -1390,7 +1590,7 @@
     }).join('');
   }
 
-  function renderAll() { renderTotals(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
+  function renderAll() { renderTotals(); renderBudgetPlan(); renderList(); renderMonths(); renderDateHint(); renderProducts(); renderProductSuggestions(); renderReport(); renderRec(); renderSaving(); renderLimits(); renderIncome(); renderCar(); monthEndPrompt(); }
 
   function meDismissed() {
     try { return localStorage.getItem('masrofy_me_dismiss') || ''; } catch (e) { return ''; }
@@ -1579,7 +1779,7 @@
   }
 
   function exportJSON() {
-    var payload = { app: 'masrofy', version: 1, exportedAt: new Date().toISOString(), expenses: sorted() };
+    var payload = { app: 'masrofy', version: 2, exportedAt: new Date().toISOString(), expenses: sorted(), recurring: state.recurring || [], goal: state.goal || null, limits: state.limits || {}, incomes: state.incomes || [], car: carOf(), carSeeded: !!state.carSeeded };
     download('masrofy-' + todayISO() + '.json', JSON.stringify(payload, null, 2), 'application/json');
     toast('تم تصدير الملف');
   }
@@ -1644,17 +1844,58 @@
     return added;
   }
 
+  // استرجاع النسخة الكاملة يضيف السجلات الغير موجودة بالمعرّف، ولا يكتب فوق بيانات الجهاز.
+  function mergeFullBackup(data) {
+    if (!data || data.app !== 'masrofy' || data.version !== 2 || !Array.isArray(data.expenses) ||
+        !Array.isArray(data.incomes) || !Array.isArray(data.recurring) || !data.car ||
+        !Array.isArray(data.car.fills) || !Array.isArray(data.car.services) || !Array.isArray(data.car.readings)) {
+      throw new Error('invalid full backup');
+    }
+    // طبع وتحقق من جميع السجلات قبل أي تعديل.
+    var Expenses = data.expenses.map(normalize).filter(Boolean);
+    var Incomes = data.incomes.map(normalizeIncome).filter(Boolean);
+    var Recurring = data.recurring.map(normalizeRec).filter(Boolean);
+    var Car = normalizeCar(data.car);
+    var Goal = normalizeGoal(data.goal), Limits = normalizeLimits(data.limits);
+    var added = 0;
+    function mergeIds(to, from) {
+      var ids = Object.create(null);
+      to.forEach(function (x) { if (x.id) ids[x.id] = true; });
+      from.forEach(function (x) { if (x.id && !ids[x.id]) { to.push(x); ids[x.id] = true; added++; } });
+    }
+    if (!state.incomes) state.incomes = [];
+    if (!state.recurring) state.recurring = [];
+    if (!state.limits) state.limits = {};
+    mergeIds(state.expenses, Expenses);
+    mergeIds(state.incomes, Incomes);
+    mergeIds(state.recurring, Recurring);
+    var car = carOf();
+    mergeIds(car.fills, Car.fills); mergeIds(car.services, Car.services); mergeIds(car.readings, Car.readings);
+    if (!state.goal && Goal) { state.goal = Goal; added++; }
+    Object.keys(Limits).forEach(function (key) {
+      if (!(state.limits[key] > 0)) { state.limits[key] = Limits[key]; added++; }
+    });
+    if (!(car.fuelRate > 0) && Car.fuelRate > 0) { car.fuelRate = Car.fuelRate; added++; }
+    if (data.carSeeded) state.carSeeded = true;
+    return added;
+  }
+
   function onImportFile(file) {
     var reader = new FileReader();
     reader.onload = function () {
       var text = String(reader.result || '');
-      var added = 0;
+      var added = 0, full = false;
       try {
         var trimmed = text.replace(/^\uFEFF/, '').trim();
         if (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[') {
           var data = JSON.parse(trimmed);
-          var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
-          added = mergeExpenses(arr);
+          if (data && data.app === 'masrofy' && data.version === 2) {
+            if (!window.confirm('استرجاع النسخة الكاملة محليًا؟ هنضيف السجلات الناقصة بدون تغيير السجلات الموجودة.')) return;
+            full = true; added = mergeFullBackup(data);
+          } else {
+            var arr = Array.isArray(data) ? data : (data && Array.isArray(data.expenses) ? data.expenses : []);
+            added = mergeExpenses(arr);
+          }
         } else {
           var rows = parseCSV(trimmed);
           var cols = { date: 0, cat: 1, note: 2, amount: 3, pay: 4, product: -1, qty: -1, unit: -1 };
@@ -1687,7 +1928,7 @@
         }
         persist();
         renderAll();
-        toast(added ? 'تم استيراد ' + added + ' مصروف ✓' : 'مفيش حاجة جديدة في الملف', !added);
+        toast(added ? 'تم استيراد ' + added + (full ? ' بند ✓' : ' مصروف ✓') : 'مفيش حاجة جديدة في الملف', !added);
       } catch (err) {
         toast('الملف مش مقروء', true);
       }
@@ -1947,7 +2188,7 @@
 
   /* ---------- tabs ---------- */
 
-  var TABS = ['expenses', 'income', 'car', 'gold', 'fx', 'products', 'summary'];
+  var TABS = ['expenses', 'income', 'car', 'maps', 'gold', 'fx', 'products', 'summary'];
 
   function showTab(name) {
     if (TABS.indexOf(name) < 0) name = 'expenses';
@@ -2181,7 +2422,7 @@
     if (!total || total <= 0) { toast('اكتب المدفوع', true); el.fillTotal.focus(); return; }
     if (!ppl || ppl <= 0) { toast('اكتب سعر اللتر', true); el.fillPpl.focus(); return; }
     if (!litres || litres <= 0) { toast('اكتب اللترات', true); el.fillLitres.focus(); return; }
-    if (!odo || odo <= 0) { toast('اكتب قراءة العداد', true); el.fillOdo.focus(); return; }
+    // قراءة العداد اختيارية؛ التقدير لن يتحول إلى قراءة فعلية.
     exp.amount = Math.round(total * 100) / 100;
     exp.carId = exp.id;
     var det = fillDetail(exp);
@@ -2191,7 +2432,10 @@
     det.litres = litres;
     det.ppl = Math.round(ppl * 100) / 100;
     det.total = Math.round(total * 100) / 100;
-    det.odo = Math.round(odo);
+    det.odo = odo > 0 ? Math.round(odo) : 0;
+    var rate = fuelRateBasis().rate;
+    det.estimateRate = rate;
+    det.estimatedKm = fuelEstimate(total, ppl, rate, litres).km;
     persist();
     closeFillSheet();
     renderAll();
@@ -2780,13 +3024,22 @@
   function cfCalcLitres() {
     var t = parseAmount(el.cfTotal.value);
     var p = parseAmount(el.cfPpl.value);
-    if (t > 0 && p > 0 && el.cfLitres && !el.cfLitres.dataset.touched) {
-      el.cfLitres.value = String(Math.round(t / p * 100) / 100);
+    if (el.cfLitres && !el.cfLitres.dataset.touched) {
+      el.cfLitres.value = t > 0 && p > 0 ? String(Math.round(t / p * 100) / 100) : '';
     }
+    renderFuelEstimate();
   }
   if (el.cfTotal) el.cfTotal.addEventListener('input', cfCalcLitres);
   if (el.cfPpl) el.cfPpl.addEventListener('input', cfCalcLitres);
-  if (el.cfLitres) el.cfLitres.addEventListener('input', function () { el.cfLitres.dataset.touched = '1'; });
+  if (el.cfLitres) el.cfLitres.addEventListener('input', function () { el.cfLitres.dataset.touched = '1'; renderFuelEstimate(); });
+  var rateSave = document.getElementById('fuelRateSave');
+  if (rateSave) rateSave.addEventListener('click', function () {
+    var input = document.getElementById('fuelRateInput');
+    var value = parseAmount(input.value);
+    if (input.value.trim() && !(value >= 1 && value <= 50)) { toast('اكتب استهلاك بين 1 و50 لتر/100 كم', true); return; }
+    carOf().fuelRate = input.value.trim() ? value : 0;
+    persist(); renderAll(); toast('تم حفظ متوسط الاستهلاك ✓');
+  });
 
   if (el.cfSave) el.cfSave.addEventListener('click', function () {
     var total = parseAmount(el.cfTotal.value);
@@ -2798,41 +3051,91 @@
     if (!total || total <= 0) { toast('اكتب المبلغ المدفوع', true); el.cfTotal.focus(); return; }
     if (!ppl || ppl <= 0) { toast('اكتب سعر اللتر', true); el.cfPpl.focus(); return; }
     if (!litres || litres <= 0) { toast('اكتب عدد اللترات', true); el.cfLitres.focus(); return; }
-    if (!odo || odo <= 0) { toast('اكتب قراءة العداد', true); el.cfOdo.focus(); return; }
+    // قراءة العداد اختيارية في التفويلة السريعة.
     var date = isISO(el.cfDate.value) ? el.cfDate.value : todayISO();
-    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: Math.round(odo) };
+    var rate = fuelRateBasis().rate;
+    var rec = { id: uid(), date: date, litres: litres, ppl: ppl, total: total, odo: odo > 0 ? Math.round(odo) : 0, estimateRate: rate, estimatedKm: fuelEstimate(total, ppl, rate, litres).km };
     carOf().fills.push(rec);
     addCarExpense('benzine', total, date, 'تفويلة ' + fmt(litres) + ' لتر', rec.id);
     persist();
     el.cfTotal.value = ''; el.cfLitres.value = ''; el.cfOdo.value = '';
     delete el.cfLitres.dataset.touched;
-    el.cfPpl.value = String(rec.ppl);
+    el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
     delete el.cfTotal.dataset.touched;
     viewMonth = date.slice(0, 7);
     renderAll();
     toast('اتسجلت التفويلة ✓');
   });
 
+  var editingMaintenanceId = '';
+  function resetMaintenanceForm() {
+    editingMaintenanceId = '';
+    el.csWhat.value = ''; el.csCost.value = ''; el.csOdo.value = ''; el.csDueKm.value = ''; el.csDueDate.value = '';
+    el.csIntervalKm.value = ''; el.csIntervalMonths.value = ''; el.csDate.value = todayISO();
+    el.csSave.textContent = 'سجّل الصيانة';
+    el.csCancel.hidden = true;
+  }
+  function openMaintenanceEdit(s) {
+    editingMaintenanceId = s.id;
+    el.csWhat.value = s.what; el.csCost.value = s.cost || '';
+    el.csOdo.value = s.odo || ''; el.csDueKm.value = s.dueKm || '';
+    el.csDueDate.value = s.dueDate || ''; el.csDate.value = s.date;
+    el.csIntervalKm.value = ''; el.csIntervalMonths.value = '';
+    el.csSave.textContent = 'احفظ التعديل';
+    el.csCancel.hidden = false;
+    el.csWhat.scrollIntoView({ block:'center',behavior:'smooth' });
+    el.csWhat.focus();
+  }
+  if (el.csCancel) el.csCancel.addEventListener('click', resetMaintenanceForm);
   if (el.csSave) el.csSave.addEventListener('click', function () {
     var what = (el.csWhat.value || '').trim();
     var cost = parseAmount(el.csCost.value);
     var odo = parseAmount(el.csOdo.value);
     var dueKm = parseAmount(el.csDueKm.value);
+    var intervalKm = parseAmount(el.csIntervalKm.value), months = parseAmount(el.csIntervalMonths.value);
     if (!what) { toast('اكتب عملت إيه في العربية', true); el.csWhat.focus(); return; }
+    if (cost < 0 || odo < 0 || dueKm < 0 || intervalKm < 0 || months < 0 || months !== Math.round(months) || months > 120) {
+      toast('راجع الأرقام والفاصل الدوري (الشهور من 1 إلى 120)', true); return;
+    }
     var date = isISO(el.csDate.value) ? el.csDate.value : todayISO();
+    var dueDate = isISO(el.csDueDate.value) ? el.csDueDate.value : '';
+    if (!dueKm && intervalKm > 0) {
+      if (!(odo > 0)) { toast('سجّل قراءة العداد لحساب موعد الصيانة بالكيلومتر', true); el.csOdo.focus(); return; }
+      dueKm = odo + intervalKm;
+    }
+    if (!dueDate && months > 0) dueDate = maintenanceAddMonths(date, months);
+    if (dueKm > 0 && odo > 0 && dueKm < odo || dueDate && dueDate < date) {
+      toast('موعد الصيانة الجاية لازم يكون بعد الصيانة الحالية',true); return;
+    }
     var rec = {
-      id: uid(), date: date, what: what.slice(0, 80), cost: cost > 0 ? Math.round(cost * 100) / 100 : 0,
+      id: editingMaintenanceId || uid(), date: date, what: what.slice(0, 80), cost: Math.round(cost * 100) / 100,
       odo: odo > 0 ? Math.round(odo) : 0,
       dueKm: dueKm > 0 ? Math.round(dueKm) : 0,
-      dueDate: isISO(el.csDueDate.value) ? el.csDueDate.value : ''
+      dueDate: dueDate
     };
-    carOf().services.push(rec);
-    if (rec.cost > 0) addCarExpense('service', rec.cost, date, rec.what, rec.id);
+    var changed = Boolean(editingMaintenanceId);
+    if (changed) {
+      var idx = carOf().services.findIndex(function(x){ return x.id === rec.id; });
+      if (idx < 0) { resetMaintenanceForm(); return; }
+      carOf().services[idx] = rec;
+      // Update the existing linked expense, preserving ID, payment method and creation date.
+      var linked = state.expenses.find(function(x){return x.carId === rec.id;});
+      if (rec.cost > 0) {
+        if (linked) {
+          linked.amount = rec.cost; linked.date = rec.date; linked.note = rec.what;
+          // Collapse accidental duplicate service links, without modifying unrelated expenses.
+          state.expenses = state.expenses.filter(function(x){return x.carId !== rec.id || x === linked;});
+        } else addCarExpense('service', rec.cost, rec.date, rec.what, rec.id);
+      } else dropCarExpense(rec.id);
+    } else {
+      carOf().services.push(rec);
+      if (rec.cost > 0) addCarExpense('service', rec.cost, date, rec.what, rec.id);
+    }
     persist();
-    el.csWhat.value = ''; el.csCost.value = ''; el.csOdo.value = ''; el.csDueKm.value = ''; el.csDueDate.value = '';
+    resetMaintenanceForm();
     viewMonth = date.slice(0, 7);
     renderAll();
-    toast('اتسجلت الصيانة ✓');
+    toast(changed ? 'تم تعديل الصيانة ✓' : 'اتسجلت الصيانة ✓');
   });
 
   if (el.carFillList) el.carFillList.addEventListener('click', function (ev) {
@@ -2841,7 +3144,7 @@
       var id = del.getAttribute('data-carfdel');
       carOf().fills = carOf().fills.filter(function (x) { return x.id !== id; });
       state.expenses = state.expenses.filter(function (x) { return x.id !== id && x.carId !== id; });
-      if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
+      if (el.cfPpl) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
       persist();
       renderAll();
       toast('اتحذفت التفويلة');
@@ -2851,9 +3154,16 @@
     if (row) openFillSheet(row.getAttribute('data-fillid'));
   });
   if (el.carSvcList) el.carSvcList.addEventListener('click', function (ev) {
+    var edit = ev.target.closest ? ev.target.closest('[data-carsedit]') : null;
+    if (edit) {
+      var service = carOf().services.find(function (x) { return x.id === edit.getAttribute('data-carsedit'); });
+      if (service) openMaintenanceEdit(service);
+      return;
+    }
     var b = ev.target.closest ? ev.target.closest('[data-carsdel]') : null;
     if (!b) return;
     var id = b.getAttribute('data-carsdel');
+    if (editingMaintenanceId === id) resetMaintenanceForm();
     carOf().services = carOf().services.filter(function (x) { return x.id !== id; });
     dropCarExpense(id);
     persist();
@@ -2889,7 +3199,7 @@
   el.date.value = todayISO();
   if (el.incDate) el.incDate.value = todayISO();
   if (el.cfDate) el.cfDate.value = todayISO();
-  if (el.cfPpl) el.cfPpl.value = String(lastFuelPrice());
+  if (el.cfPpl) el.cfPpl.value = String(FUEL_PRICE_DEFAULT);
   if (el.csDate) el.csDate.value = todayISO();
   if (el.crDate) el.crDate.value = todayISO();
   renderIncChips();

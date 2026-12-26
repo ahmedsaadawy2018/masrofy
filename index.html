@@ -10,7 +10,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="maps.css?v=49">
 </head>
 <body>
 <header class="topbar">
@@ -36,6 +37,8 @@
       </div>
       <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
+
+    <section class="card budget-plan" id="budgetPlan" aria-label="ميزانية الصرف اليومية" hidden></section>
 
     <div class="card mep" id="monthEndPrompt" hidden></div>
 
@@ -129,7 +132,7 @@
 
     <section class="card">
       <div class="card-head"><h2>النسخة الاحتياطية</h2></div>
-      <p class="hint">البيانات متخزنة على الموبايل نفسه. اعمل تصدير من وقت للتاني، ولو غيّرت الموبايل استورد الملف هنا.</p>
+      <p class="hint">JSON نسخة كاملة محلية للمصروفات والدخل والعربية والإعدادات. CSV للمصروفات فقط. أما الأماكن فليها نسخة مستقلة في Maps. الملفات فيها بياناتك الخاصة؛ احتفظ بيها في مكان آمن.</p>
       <div class="btnrow">
         <button id="exportJson" type="button">تصدير JSON</button>
         <button id="exportCsv" type="button">تصدير CSV</button>
@@ -213,20 +216,24 @@
       <div class="card-head"><h2>ملخص العربية</h2><span class="muted">العداد</span></div>
       <div class="car-stats">
         <div class="stat"><span class="stat-lbl">آخر عداد</span><strong id="carOdo">-</strong></div>
-        <div class="stat"><span class="stat-lbl">مشيت الشهر ده</span><strong id="carKmMonth">-</strong></div>
+        <div class="stat"><span class="stat-lbl">مسافة فعلية من العداد</span><strong id="carKmMonth">-</strong></div>
         <div class="stat"><span class="stat-lbl">استهلاك آخر تفويلة</span><strong id="carAvg" class="small">-</strong></div>
-        <div class="stat"><span class="stat-lbl">تكلفة كيلو آخر تفويلة</span><strong id="carCpk" class="small">-</strong></div>
+        <div class="stat"><span class="stat-lbl">مدى الوقود التقديري للشهر</span><strong id="carEstimatedMonth" class="small">-</strong></div>
+        <div class="stat"><span class="stat-lbl">تكلفة كيلو آخر تفويلة مقاسة</span><strong id="carCpk" class="small">-</strong></div>
       </div>
       <p class="hint" id="carAvgNote" style="margin:8px 0 0"></p>
       <p class="rp-line" style="margin-top:8px"><b>الصيانة الجاية:</b> <span id="carDue">-</span></p>
     </section>
 
     <section class="card add-card">
-      <div class="card-head"><h2>تفويلة بنزين</h2></div>
+      <div class="card-head"><h2>تفويلة بنزين سريعة</h2><span id="fuelPriceLabel" class="muted">24.50 ج.م/لتر</span></div>
       <div class="field">
         <label class="field-lbl" for="cfTotal">الإجمالي المدفوع</label>
         <input id="cfTotal" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
       </div>
+      <div class="fuel-preview" id="fuelEstimatePreview" aria-live="polite"></div>
+      <p class="hint" id="fuelRateBasis"></p>
+      <details class="fuel-details"><summary>تعديل سعر اللتر والاستهلاك وبيانات اختيارية</summary>
       <div class="field">
         <label class="field-lbl" for="cfPpl">سعر اللتر</label>
         <input id="cfPpl" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
@@ -236,21 +243,26 @@
         <input id="cfLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر" autocomplete="off">
       </div>
       <div class="field">
-        <label class="field-lbl" for="cfOdo">قراءة العداد (كم)</label>
-        <input id="cfOdo" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+        <label class="field-lbl" for="cfOdo">قراءة العداد الفعلية (اختياري)</label>
+        <input id="cfOdo" type="text" inputmode="numeric" placeholder="سيبها فاضية لو مش عارف" autocomplete="off">
       </div>
       <div class="field">
         <label class="field-lbl" for="cfDate">التاريخ</label>
         <input id="cfDate" type="date">
       </div>
+      <div class="field"><label class="field-lbl" for="fuelRateInput">متوسط الاستهلاك (لتر/100 كم)</label><input id="fuelRateInput" type="text" inputmode="decimal" placeholder="فاضي = المتوسط المقاس أو افتراض 8"><button class="ghost" id="fuelRateSave" type="button">احفظ متوسط الاستهلاك</button></div>
+      </details>
       <button id="cfSave" class="primary" type="button">سجّل التفويلة</button>
+      <p class="hint">الكيلومترات مدى تقريبي للوقود المضاف، مش قراءة عداد أو مسافة مقطوعة فعلًا. مش هنستخدم GPS لتتبعك.</p>
     </section>
 
     <section class="card add-card">
       <div class="card-head"><h2>صيانة</h2></div>
+      <p class="muted">اختار نوع الصيانة أو اكتبه، وحدد الموعد القادم أو الفاصل الدوري حسب كتالوج عربيتك.</p>
       <div class="field">
         <label class="field-lbl" for="csWhat">عملت إيه</label>
-        <input id="csWhat" type="text" placeholder="تغيير زيت، فرامل، كاوتش..." autocomplete="off">
+        <input id="csWhat" type="text" placeholder="تغيير زيت، فرامل، كاوتش..." autocomplete="off" list="csTypes" maxlength="80">
+        <datalist id="csTypes"><option>زيت المحرك</option><option>فلتر الزيت</option><option>فلتر الهواء</option><option>فلتر التكييف</option><option>زيت الفتيس</option><option>تيل الفرامل</option><option>سائل الفرامل</option><option>مياه التبريد</option><option>السيور</option><option>البوجيهات</option><option>الإطارات</option><option>البطارية</option><option>صيانة عامة</option></datalist>
       </div>
       <div class="field">
         <label class="field-lbl" for="csCost">التكلفة</label>
@@ -272,7 +284,14 @@
         <label class="field-lbl" for="csDate">تاريخ الصيانة</label>
         <input id="csDate" type="date">
       </div>
+      <details class="maintenance-interval">
+        <summary>حساب موعد الصيانة القادمة تلقائيًا بالفاصل الدوري</summary>
+        <div class="field"><label class="field-lbl" for="csIntervalKm">كل كام كيلومتر</label><input id="csIntervalKm" inputmode="numeric" type="text" placeholder="مثلاً 10000" autocomplete="off"></div>
+        <div class="field"><label class="field-lbl" for="csIntervalMonths">كل كام شهر</label><input id="csIntervalMonths" inputmode="numeric" type="text" placeholder="مثلاً 6" autocomplete="off"></div>
+        <p class="muted">الفاصل يحدد الموعد القادم عند الحفظ. الموعد المكتوب يدويًا له الأولوية.</p>
+      </details>
       <button id="csSave" class="primary" type="button">سجّل الصيانة</button>
+      <button id="csCancel" class="service-edit maintenance-cancel" type="button" hidden>إلغاء التعديل</button>
     </section>
 
     <section class="card add-card">
@@ -294,6 +313,12 @@
       <div class="card-head"><h2>التفويلات</h2><span class="muted">الاستهلاك بين كل تفويلة</span></div>
       <ul id="carFillList" class="list"></ul>
       <p class="empty" id="carFillEmpty" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>الصيانات القادمة</h2><span class="muted">حسب العداد والتاريخ</span></div>
+      <ul id="carDueList" class="list" aria-live="polite"></ul>
+      <p class="muted">التنبيه داخل التطبيق. الحالة تُحدّث حسب آخر عداد مسجل.</p>
     </section>
 
     <section class="card">
@@ -396,6 +421,48 @@
   <footer class="foot">
     <p>مصروفي - بياناتك على جهازك، مفيش حساب ومفيش سيرفر. <span id="appVersion"></span><br><span id="dbgView" class="dbg"></span></p>
   </footer>
+<section class="view" id="view-maps" role="tabpanel" aria-label="Maps - الأماكن" hidden>
+  <div class="card maps-hero">
+    <span class="maps-kicker">📍 دفتر الأماكن</span>
+    <h2>أماكني المفضلة</h2>
+    <p class="hint">احفظ أي مكان للرجوع إليه بسهولة. إحداثياتك وملاحظاتك بتفضل على الجهاز ده، بدون رفع أو تتبع تلقائي.</p>
+    <div class="maps-stats"><strong id="mapsCount">0</strong><span>مكان محفوظ</span></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2 id="mapsFormTitle">إضافة مكان</h2><span class="muted">يدويًا أو بالموقع الحالي</span></div>
+    <form id="mapsForm" novalidate>
+      <label class="field-lbl" for="mapsName">اسم المكان</label>
+      <input id="mapsName" maxlength="80" placeholder="مثال: ورشة، موقف، عزبة" required>
+      <button id="mapsLocate" class="ghost maps-locate" type="button">📍 استخدم موقعي الحالي مرة واحدة</button>
+      <label class="field-lbl" for="mapsPaste">أو لصق إحداثيات / رابط خرائط كامل</label>
+      <input id="mapsPaste" dir="ltr" placeholder="30.123456, 31.123456" autocomplete="off">
+      <button class="ghost" id="mapsParse" type="button">استخدم الإحداثيات من النص</button>
+      <div class="maps-coords">
+        <label class="field-lbl" for="mapsLat">خط العرض<input id="mapsLat" inputmode="decimal" dir="ltr" placeholder="30.000000" required></label>
+        <label class="field-lbl" for="mapsLng">خط الطول<input id="mapsLng" inputmode="decimal" dir="ltr" placeholder="31.000000" required></label>
+      </div>
+      <label class="field-lbl" for="mapsNote">ملاحظة (اختياري)</label>
+      <textarea id="mapsNote" maxlength="500" rows="2" placeholder="تفاصيل تحب تفتكرها"></textarea>
+      <button class="primary" id="mapsSave" type="submit">احفظ المكان</button>
+      <button class="ghost" id="mapsCancel" type="button" hidden>إلغاء التعديل</button>
+      <p class="maps-status" id="mapsStatus" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>الأماكن المحفوظة</h2><span class="muted">محليًا فقط</span></div>
+    <label class="field-lbl" for="mapsSearch">بحث</label>
+    <input id="mapsSearch" type="search" placeholder="ابحث بالاسم أو الملاحظة">
+    <div id="mapsList"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>نسخة احتياطية خاصة</h2></div>
+    <p class="hint">الملف فيه إحداثيات وأسماء الأماكن والملاحظات. احتفظ بيه في مكان آمن، مش بيتبعت لأي خدمة.</p>
+    <button class="ghost" id="mapsExport" type="button">تنزيل نسخة من الأماكن</button>
+    <button class="ghost" id="mapsImportBtn" type="button">استرجاع نسخة من الأماكن</button>
+    <input id="mapsImport" type="file" accept=".json,application/json" hidden>
+  </div>
+</section>
+
 </main>
 
 <button class="update-bar" id="updateBar" type="button" hidden>فيه نسخة جديدة - دوس للتحديث</button>
@@ -410,6 +477,10 @@
   <button class="tab" type="button" data-view="car" role="tab" aria-selected="false">
     <span class="ti">🚗</span><span class="tl">العربية</span>
   </button>
+<button class="tab" type="button" data-view="maps" role="tab" aria-controls="view-maps" aria-selected="false">
+  <span class="ti">📍</span><span class="tl">Maps</span>
+</button>
+
   <button class="tab" type="button" data-view="gold" role="tab" aria-selected="false">
     <span class="ti">🥇</span><span class="tl">الدهب</span>
   </button>
@@ -434,7 +505,7 @@
     <input id="fillPpl" type="text" inputmode="decimal" placeholder="0">
     <label class="field-lbl" for="fillLitres" style="display:block;margin:12px 0 7px">اللترات (بتتحسب لوحدها)</label>
     <input id="fillLitres" type="text" inputmode="decimal" placeholder="بتتحسب من المدفوع ÷ سعر اللتر">
-    <label class="field-lbl" for="fillOdo" style="display:block;margin:12px 0 7px">قراءة العداد (كم)</label>
+    <label class="field-lbl" for="fillOdo" style="display:block;margin:12px 0 7px">قراءة العداد (اختياري)</label>
     <input id="fillOdo" type="text" inputmode="numeric" placeholder="0">
     <button id="fillSave" class="primary" type="button">احفظ التفويلة</button>
     <button id="fillCancel" class="ghost" type="button">إلغاء</button>
@@ -487,6 +558,7 @@
   </div>
 </div>
 
-<script src="app.js?v=48"></script>
+<script src="app.js?v=49"></script>
+<script src="maps.js?v=49"></script>
 </body>
 </html>
