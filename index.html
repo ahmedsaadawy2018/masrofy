@@ -12,8 +12,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=53">
-<link rel="stylesheet" href="maps.css?v=53">
+<link rel="stylesheet" href="styles.css?v=54">
+<link rel="stylesheet" href="maps.css?v=54">
 </head>
 <body>
 <header class="topbar">
@@ -40,6 +40,7 @@
       <button type="button" class="msnav-btn" id="nextMonth" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
+    <button type="button" id="serviceDuplicateNotice" class="service-duplicate-notice" hidden>⚠️ فيه صيانة محتمل تكون متحسبّة مرتين — راجعها</button>
     <nav class="quick-actions" aria-label="اختصارات سريعة">
       <button type="button" class="quick-action" data-quick-view="expenses" data-quick-target="amount"><span aria-hidden="true">＋</span><b>مصروف جديد</b></button>
       <button type="button" class="quick-action" data-quick-view="car" data-quick-target="cfTotal"><span aria-hidden="true">⛽</span><b>تفويلة</b></button>
@@ -356,6 +357,8 @@
 
     <section class="card">
       <div class="card-head"><h2>سجل الصيانة</h2></div>
+      <p class="muted">تكلفة الصيانة بتدخل في إجمالي المصروفات مرة واحدة. لو سجلتها في المصروفات قبل كده، اربطها بدل ما تضيفها تاني.</p>
+      <details id="serviceDuplicateReview" class="local-filter" hidden open><summary>⚠️ مراجعة مصروفات الصيانة المحتمل تكرارها</summary><p class="lf-hint">اختار دمج فقط لو فعلاً نفس الدفع. المصروف الأصلي والموعد وقراءة العداد هيفضلوا محفوظين، والنسخة المكررة تقدر تسترجعها من الاسترجاع.</p><ul id="serviceDuplicateList" class="list"></ul></details>
       <ul id="carSvcList" class="list"></ul>
       <p class="empty" id="carSvcEmpty" hidden></p>
     </section>
@@ -434,6 +437,7 @@
       <button type="button" class="msnav-btn" id="nextMonth2" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
+    <button type="button" id="serviceDuplicateNoticeSummary" class="service-duplicate-notice" hidden>⚠️ فيه صيانة محتمل تكون متحسبّة مرتين — راجعها</button>
     <section class="card spending-insights" id="spendingInsights" aria-label="تحليل الصرف الشهري">
       <div class="card-head"><h2>📊 تحليل الصرف الشهري</h2><label class="si-year">السنة <select id="insightsYear" aria-label="سنة تحليل الصرف"></select></label></div>
       <div id="insightsBody" aria-live="polite"></div>
@@ -621,8 +625,8 @@
   </div>
 </div>
 
-<script src="recovery.js?v=53"></script>
-<script src="app.js?v=53"></script>
-<script src="maps.js?v=53"></script>
+<script src="recovery.js?v=54"></script>
+<script src="app.js?v=54"></script>
+<script src="maps.js?v=54"></script>
 </body>
 </html>

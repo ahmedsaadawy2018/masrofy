@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '53';
+  var VERSION = '54';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -941,6 +941,7 @@
       }).join('');
     }
 
+    renderMaintenanceReview();
     var svc=carOf().services.filter(function(s){
       return (!f.kind || f.kind==='service') && localFilterDate(s.date,f,mk,true) &&
         localFilterMatches(f.q,['صيانة',s.what,s.date,s.cost,fmt(s.cost),s.odo,s.dueKm,s.dueDate]);
@@ -966,6 +967,100 @@
           '</li>';
       }).join('');
     }
+  }
+
+
+  // Maintenance is one financial expense plus one non-financial car record.
+  // Match only an actual date and integer piastre amount, never amount alone.
+  function sameServicePayment(e, date, cost) {
+    return e.cat === 'service' && expenseActualDate(e) === date &&
+      Math.round(e.amount * 100) === Math.round(cost * 100);
+  }
+
+  function serviceLedgerCandidates(date, cost) {
+    return state.expenses.filter(function(e) {
+      return !e.carId && !e.rec && sameServicePayment(e, date, cost);
+    });
+  }
+
+  function serviceLinkedExpenses(s) {
+    return state.expenses.filter(function(e) {return e.cat === 'service' && e.carId === s.id;});
+  }
+
+  function serviceDuplicatePairs() {
+    var pairs = [];
+    carOf().services.forEach(function(s) {
+      if (!(s.cost > 0)) return;
+      var linked = serviceLinkedExpenses(s);
+      // Do not guess which transaction to retain if several are already linked.
+      if (linked.length !== 1 || !sameServicePayment(linked[0], s.date, s.cost)) return;
+      serviceLedgerCandidates(s.date,s.cost).forEach(function(e) {
+        pairs.push({service:s, linked:linked[0], manual:e});
+      });
+    });
+    return pairs;
+  }
+
+  function renderMaintenanceReview() {
+    var box=document.getElementById('serviceDuplicateReview');
+    var list=document.getElementById('serviceDuplicateList');
+    if(!box || !list) return;
+    var pairs=serviceDuplicatePairs();
+    ['serviceDuplicateNotice','serviceDuplicateNoticeSummary'].forEach(function(id){
+      var n=document.getElementById(id);
+      if(n) n.hidden=!pairs.length;
+    });
+    box.hidden=!pairs.length;
+    list.innerHTML=pairs.map(function(p){
+      return '<li class="item"><span class="em">🔧</span><span><span class="nm">'+esc(p.service.what)+'</span><br><span class="sub">'+esc(p.service.date)+' · '+esc(p.manual.note || 'مصروف صيانة بدون بيان')+' · '+fmt(p.manual.amount)+' ج.م</span></span>'+
+        '<button type="button" class="service-merge-button" data-service-merge="'+esc(p.service.id)+'" data-expense-merge="'+esc(p.manual.id)+'">دمج</button></li>';
+    }).join('');
+  }
+
+  function mergeServiceDuplicate(serviceId, manualId) {
+    var pair=serviceDuplicatePairs().find(function(p){return p.service.id===serviceId && p.manual.id===manualId;});
+    if(!pair) return false;
+    if(!window.confirm('هل دول نفس عملية الصيانة؟\n'+pair.service.what+' · '+pair.service.date+' · '+fmt(pair.service.cost)+' ج.م\nالمصروف العادي: '+(pair.manual.note || 'بدون بيان')+'\nموافق: احتساب مبلغ واحد مع الاحتفاظ بالمصروف العادي وسجل الصيانة. إلغاء: بدون تغيير.')) return false;
+    if(!recoveryRemove(function(){
+      pair.manual.carId=pair.service.id;
+      state.expenses=state.expenses.filter(function(e){return e.id!==pair.linked.id;});
+    })) return false;
+    renderAll(); toast('تم الدمج، التكلفة اتحسبت مرة واحدة ✓'); return true;
+  }
+
+  function findExistingServiceExpense(rec) {
+    var matches=serviceLedgerCandidates(rec.date, rec.cost);
+    for(var k=0;k<matches.length;k++){
+      var e=matches[k];
+      if(window.confirm('في مصروف صيانة موجود بالفعل: '+(e.note || 'بدون بيان')+' · '+fmt(e.amount)+' ج.م بتاريخ '+rec.date+'\nهل دي نفس الصيانة؟ موافق: ربط المصروف الموجود بدون إضافة تكلفة تانية. إلغاء: متابعة البحث أو تسجيل صيانة مستقلة.')) return e;
+    }
+    return null;
+  }
+
+  function recordMaintenanceExpense(rec) {
+    if(!(rec.cost>0)) return;
+    var existing=findExistingServiceExpense(rec);
+    if(existing) existing.carId=rec.id;
+    else addCarExpense('service',rec.cost,rec.date,rec.what,rec.id);
+  }
+
+  function preventDuplicateManualService(date, amount, note, pay) {
+    var matches=carOf().services.filter(function(s){
+      return s.date===date && Math.round(s.cost*100)===Math.round(amount*100) &&
+        serviceLinkedExpenses(s).some(function(e){return sameServicePayment(e,date,amount);});
+    });
+    for(var i=0;i<matches.length;i++){
+      var s=matches[i], linked=serviceLinkedExpenses(s);
+      if(linked.length!==1) continue;
+      if(!window.confirm('الصيانة دي ممكن تكون متسجلة في العربية بالفعل: '+s.what+' · '+fmt(s.cost)+' ج.م بتاريخ '+s.date+'\nموافق: استخدام المصروف الموجود بدون إضافة تكلفة تانية. إلغاء: تسجيل مصروف مستقل.')) continue;
+      var e=linked[0], oldNote=e.note, oldPay=e.pay, oldSourceDate=e.sourceDate;
+      if(date!==e.date) e.sourceDate=date;
+      if(note) e.note=note;
+      e.pay=pay;
+      if(!persist()){e.note=oldNote;e.pay=oldPay;e.sourceDate=oldSourceDate;return true;}
+      resetForm(true); viewMonth=monthOf(e); renderAll(); toast('المصروف مربوط بالصيانة ومتحسب مرة واحدة ✓'); return true;
+    }
+    return false;
   }
 
   function addCarExpense(cat, amount, date, note, carId) {
@@ -2009,7 +2104,7 @@
       var edited = state.expenses.filter(function (x) { return x.id === editingId; })[0];
       if (edited && edited.carId) {
         var cid2 = edited.carId;
-        carOf().services.forEach(function (x) { if (x.id === cid2) { x.cost = edited.amount; x.date = edited.date; } });
+        carOf().services.forEach(function (x) { if (x.id === cid2) { x.cost = edited.amount; x.date = expenseActualDate(edited); } });
       }
       persist();
       resetForm(false);
@@ -2020,6 +2115,7 @@
       return;
     }
 
+    if (selectedCat === 'service' && preventDuplicateManualService(date, amount, el.note.value.trim().slice(0,200), selectedPay)) return;
     state.expenses.push({
       id: uid(),
       amount: Math.round(amount * 100) / 100,
@@ -3554,19 +3650,20 @@
     if (changed) {
       var idx = carOf().services.findIndex(function(x){ return x.id === rec.id; });
       if (idx < 0) { resetMaintenanceForm(); return; }
+      var priorService=carOf().services[idx];
       carOf().services[idx] = rec;
-      // Update the existing linked expense, preserving ID, payment method and creation date.
-      var linked = state.expenses.find(function(x){return x.carId === rec.id;});
+      // Preserve the existing expense's budget month and manual note unless its real date changes.
+      var linked = serviceLinkedExpenses(rec)[0];
       if (rec.cost > 0) {
         if (linked) {
-          linked.amount = rec.cost; linked.date = rec.date; linked.note = rec.what;
-          // Collapse accidental duplicate service links, without modifying unrelated expenses.
-          state.expenses = state.expenses.filter(function(x){return x.carId !== rec.id || x === linked;});
-        } else addCarExpense('service', rec.cost, rec.date, rec.what, rec.id);
+          linked.amount = rec.cost;
+          if (priorService.date !== rec.date) {linked.date=rec.date;linked.sourceDate=rec.date;}
+          if (linked.note === priorService.what) linked.note=rec.what;
+        } else recordMaintenanceExpense(rec);
       } else dropCarExpense(rec.id);
     } else {
       carOf().services.push(rec);
-      if (rec.cost > 0) addCarExpense('service', rec.cost, date, rec.what, rec.id);
+      recordMaintenanceExpense(rec);
     }
     persist();
     resetMaintenanceForm();
@@ -3592,6 +3689,15 @@
     }
     var row = ev.target.closest ? ev.target.closest('[data-fillid]') : null;
     if (row) openFillSheet(row.getAttribute('data-fillid'));
+  });
+  ['serviceDuplicateNotice','serviceDuplicateNoticeSummary'].forEach(function(id){
+    var n=document.getElementById(id);
+    if(n) n.addEventListener('click',function(){showTab('car');var box=document.getElementById('serviceDuplicateReview');if(box){box.open=true;box.scrollIntoView({block:'start',behavior:'smooth'});}});
+  });
+  var serviceDuplicateList=document.getElementById('serviceDuplicateList');
+  if(serviceDuplicateList) serviceDuplicateList.addEventListener('click',function(ev){
+    var b=ev.target.closest ? ev.target.closest('[data-service-merge]') : null;
+    if(b) mergeServiceDuplicate(b.getAttribute('data-service-merge'),b.getAttribute('data-expense-merge'));
   });
   if (el.carSvcList) el.carSvcList.addEventListener('click', function (ev) {
     var edit = ev.target.closest ? ev.target.closest('[data-carsedit]') : null;
