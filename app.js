@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '56';
+  var VERSION = '57';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -1750,6 +1750,8 @@
       topCategories:rankedCats, highest:months.slice().sort(function(a,b){return b.total-a.total || a.key.localeCompare(b.key);})[0]||null};
   }
 
+  var insightsYearTouched = false, insightsStripYear = '';
+
   function renderSpendingInsights() {
     var panel=document.getElementById('spendingInsights'), pick=document.getElementById('insightsYear'),
         body=document.getElementById('insightsBody');
@@ -1758,11 +1760,14 @@
     years[today.slice(0,4)]=true;years[viewMonth.slice(0,4)]=true;
     state.expenses.forEach(function(e){if(isISO(e.date)) years[e.date.slice(0,4)]=true;});
     var keys=Object.keys(years).sort().reverse(), before=pick.value;
+    var stripYear=viewMonth.slice(0,4);
+    if(stripYear!==insightsStripYear){ insightsStripYear=stripYear; insightsYearTouched=false; }
     if(pick.getAttribute('data-years')!==keys.join(',')){
       pick.innerHTML=keys.map(function(y){return '<option value="'+esc(y)+'">'+esc(y)+'</option>';}).join('');
       pick.setAttribute('data-years',keys.join(','));
-      pick.value=keys.indexOf(before)>=0?before:viewMonth.slice(0,4);
+      pick.value=keys.indexOf(before)>=0?before:stripYear;
     }
+    if(!insightsYearTouched && keys.indexOf(stripYear)>=0) pick.value=stripYear;
     var year=keys.indexOf(pick.value)>=0?pick.value:viewMonth.slice(0,4);
     var d=computeSpendingInsights(state.expenses,year,today);
     var money=function(n){return fmt(n)+' ج.م';};
@@ -3677,7 +3682,7 @@
   if (el.crDate) el.crDate.value = todayISO();
   initializeLocalFilters();
   var insightsPick=document.getElementById('insightsYear');
-  if(insightsPick) insightsPick.addEventListener('change',renderSpendingInsights);
+  if(insightsPick) insightsPick.addEventListener('change',function(){ insightsYearTouched=true; renderSpendingInsights(); });
   renderIncChips();
   renderChips();
   runRecurring();
