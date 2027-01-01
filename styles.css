@@ -701,3 +701,32 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .service-duplicate-notice[hidden],#serviceDuplicateReview[hidden]{display:none}
 #serviceDuplicateList .item{grid-template-columns:36px minmax(0,1fr) auto;gap:8px}
 .service-merge-button{min-width:56px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--brand-dark);font:inherit;font-weight:650;cursor:pointer}
+
+/* v55: الملخص منظم — رأس بأرقام كبيرة + تفصيل واضح */
+.sum-hdr{display:flex;flex-direction:column;gap:10px}
+.sum-month{font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.2px}
+.sum-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sum-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--surface2);
+  border:1px solid var(--line);border-radius:14px;padding:10px}
+.sum-cell span{font-size:11.5px;font-weight:700;color:var(--muted)}
+.sum-cell b{font-size:19px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;direction:ltr;line-height:1.25}
+.sum-cell i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted)}
+.sum-cell.pos b{color:var(--brand-dark)}
+.sum-cell.neg b{color:var(--danger)}
+.sum-cmp{font-size:12.5px;font-weight:700;color:var(--muted)}
+.bd-list{display:flex;flex-direction:column;gap:12px}
+.bd-row{display:flex;flex-direction:column;gap:5px}
+.bd-row .bd-top{margin-bottom:0}
+.bd-row .bd-top b{font-size:14.5px;font-weight:800}
+.bd-row .bd-top span{font-variant-numeric:tabular-nums;font-weight:700;color:var(--muted);white-space:nowrap;font-size:13px}
+.kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+.kv:last-child{border-bottom:0}
+.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv b.warn{color:#b45309}
+.kv b.bad{color:var(--danger)}
+@media (prefers-color-scheme:dark){
+  .sum-cell{background:#16211f;border-color:#243230}
+  .sum-cell.pos b{color:#9de8dd}
+  .kv b.warn{color:#f0b45a}
+  .kv b.bad{color:#ff9a8c}
+}
