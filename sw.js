@@ -1,4 +1,4 @@
-var VERSION = '55';
+var VERSION = '56';
 var CACHE = 'masrofy-v' + VERSION;
 var ASSETS = [
   './',
@@ -34,6 +34,55 @@ self.addEventListener('activate', function (e) {
     }).then(function () { return self.clients.claim(); })
       .then(function () { return self.clients.matchAll({ type: 'window' }); })
       .then(function (list) {
+        list.forEach(function (client) {
+          try { client.navigate(client.url); } catch (e) {}
+        });
+      })
+  );
+});
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+
+  if (req.url.indexOf('version.json') !== -1) {
+    e.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
+  if (req.url.indexOf('prices.json') !== -1) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(function () { return caches.match(req); }));
+    return;
+  }
+
+  if (req.mode === 'navigate' || isCore(req.url)) {
+    e.respondWith(
+      fetch(req, { cache: 'no-store' }).then(function (res) {
+        if (res && res.status === 200 && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
+      })
+    );
+    return;
+  }
+
+  e.respondWith(
+    caches.match(req).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
+        if (res && res.status === 200 && res.type === 'basic') {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      });
+    })
+  );
+});
         list.forEach(function (client) {
           try { client.navigate(client.url); } catch (e) {}
         });
