@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'masrofy_v1';
-  var VERSION = '54';
+  var VERSION = '55';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var CATS = [
     { id: 'benzine', name: 'بنزين', short: 'بنزين', em: '⛽' },
@@ -19,7 +19,8 @@
     { id: 'net', name: 'انترنت منزلى', short: 'انترنت منزلى', em: '🌐' },
     { id: 'hambaka', name: 'همبكة', short: 'همبكة', em: '🍽' },
     { id: 'workb', name: 'فطار الشغل', short: 'فطار الشغل', em: '🥪' },
-    { id: 'homeout', name: 'خروجات بيت', short: 'خروجات بيت', em: '🏡' }
+    { id: 'homeout', name: 'خروجات بيت', short: 'خروجات بيت', em: '🏡' },
+    { id: 'baby', name: 'البيبي', short: 'البيبي', em: '👶' }
   ];
   var PAYS = ['كاش', 'فيزا', 'محفظة'];
   var INCOME_KINDS = ['راتب', 'شغل حر', 'أخرى'];
@@ -1324,7 +1325,7 @@
     var mk = viewMonth;
     var lim = state.limits || {};
     var ids = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catById(k).id === k; });
-    var head = '<div class="card-head"><h2>حدود التصنيفات</h2><span class="muted">' + monthName(mk) + '</span></div>';
+    var head = '<div class="card-head"><h2>الحدود</h2><span class="muted">' + monthName(mk) + '</span></div>';
     var body = '';
     if (!ids.length) {
       body = '<p class="rp-line">مفيش حدود لسه. حدد حد شهري لأي تصنيف وأنا أنبهك أول ما تعديه.</p>';
@@ -1352,33 +1353,22 @@
     var mk = viewMonth;
     var goal = goalAmount();
     var saved = savedIn(mk);
-    var name = monthName(mk);
-    var head = '<div class="card-head"><h2>هدف الادخار</h2><span class="muted">' + name + '</span></div>';
+    var head = '<div class="card-head"><h2>الادخار</h2><span class="muted">' + monthName(mk) + '</span></div>';
     if (!goal) {
       el.savingSlot.innerHTML = '<section class="card">' + head +
-        '<p class="rp-line">مفيش هدف ادخار لسه. حدد مبلغ شهري وأنا أحسبلك وصلت لكام.</p>' +
-        '<button id="goalSetBtn" class="primary" type="button">حدد هدف الادخار</button></section>';
+        '<p class="rp-line muted">مفيش هدف ادخار لسه.</p>' +
+        '<button id="goalSetBtn" class="ghost ghost-primary" type="button">حدد هدف الادخار</button></section>';
       el.savingSlot.hidden = false;
       return;
     }
-    var pct = Math.round(saved / goal * 100);
+    var pct = Math.max(0, Math.round(saved / goal * 100));
     var done = saved >= goal;
-    var width = Math.min(100, Math.max(0, pct));
-    var left = Math.max(0, Math.round((goal - saved) * 100) / 100);
-    var dim = daysInMonth(mk);
-    var dEl = daysElapsed(mk);
-    var rest = dim - dEl;
-    var line = done
-      ? ('وصلت للهدف ✓' + (saved > goal ? (' وزوّدت ' + fmt(Math.round(saved - goal)) + ' ج.م.') : ''))
-      : ('فاضل ' + fmt(left) + ' ج.م' + (rest > 0 ? (' و' + rest + ' يوم على آخر الشهر.') : '.'));
+    var left = Math.round((goal - saved) * 100) / 100;
     el.savingSlot.innerHTML = '<section class="card">' + head +
-      '<p class="rp-big">' + fmt(saved) + ' <span class="goal-of">من ' + fmt(goal) + ' ج.م</span></p>' +
-      '<div class="goal-bar"><span class="' + (done ? 'full' : '') + '" style="width:' + width + '%"></span></div>' +
-      '<p class="rp-line">' + pct + '% من الهدف · ' + line + '</p>' +
-      (incomeTotal(mk) > 0
-        ? ('<p class="rp-line">ده ' + Math.round(saved / incomeTotal(mk) * 100) + '% من دخلك (' + fmt(incomeTotal(mk)) + ' ج.م)، وهدفك ' + Math.round(goal / incomeTotal(mk) * 100) + '% من دخلك.</p>')
-        : '') +
-      '<p class="hint">بحسب اللي بتسجله في تصنيف 💰 تحويلات/ادخار.</p>' +
+      '<div class="bd-top"><b>' + fmt(saved) + ' ج.م · ' + Math.min(100, pct) + '%</b><span>' +
+      (done ? 'الهدف اتغطى ✓' : 'فاضل ' + fmt(left) + ' ج.م') + '</span></div>' +
+      '<div class="bar"><i style="width:' + Math.min(100, Math.max(2, pct)) + '%"></i></div>' +
+      '<div class="bd-top" style="margin-top:10px"><span>الهدف</span><span>' + fmt(goal) + ' ج.م</span></div>' +
       '<button id="goalEditBtn" class="ghost" type="button">عدّل الهدف</button></section>';
     el.savingSlot.hidden = false;
   }
@@ -1815,177 +1805,69 @@
 
   function renderReport() {
     if (!el.reportBox) return;
-    var now = monthStats(viewMonth);
-    var prevKey = shiftMonth(viewMonth, -1);
-    var prev2Key = shiftMonth(viewMonth, -2);
+    var mk = viewMonth;
+    var now = monthStats(mk);
+    var name = monthName(mk);
+    var inc = incomeTotal(mk);
+    var left = Math.round((inc - now.total) * 100) / 100;
+    var prevKey = shiftMonth(mk, -1);
     var prev = monthStats(prevKey);
-    var prev2 = monthStats(prev2Key);
-    var name = monthName(viewMonth);
-    var days = daysElapsed(viewMonth);
-    var dim = daysInMonth(viewMonth);
     var cards = [];
 
-    var incM = incomeTotal(viewMonth);
-    var leftM = Math.round((incM - now.total) * 100) / 100;
-    var ic = '<section class="card"><div class="card-head"><h2>الدخل والباقي</h2>' +
-      '<span class="muted">' + name + '</span></div>';
-    if (incM <= 0) {
-      ic += '<p class="rp-line">مسجلتش دخل في ' + name + '. سجّل دخل الشهر من تاب «الدخل» عشان تعرف فاضل معاك كام بعد المصروفات.</p>';
+    /* 1) رأس: الشهر + الأرقام اللي بيبص عليها الأول */
+    var h = '<section class="card sum-hdr">' +
+      '<div class="sum-month">' + esc(name) + '</div>' +
+      '<div class="sum-nums">' +
+        '<div class="sum-cell"><span>صرفت</span><b>' + fmt(now.total) + '</b><i>ج.م</i></div>' +
+        '<div class="sum-cell"><span>دخلك</span><b>' + (inc > 0 ? fmt(inc) : '—') + '</b>' + (inc > 0 ? '<i>ج.م</i>' : '') + '</div>' +
+        '<div class="sum-cell' + (inc > 0 ? (left < 0 ? ' neg' : ' pos') : '') + '"><span>الباقي معاك</span><b>' + (inc > 0 ? fmt(left) : '—') + '</b>' + (inc > 0 ? '<i>ج.م</i>' : '') + '</div>' +
+      '</div>';
+    if (prev.total > 0) {
+      h += '<div class="sum-cmp">مقارنة بـ ' + esc(monthName(prevKey)) + ': ' +
+        (now.total >= prev.total ? 'أكتر بـ ' + fmt(Math.round((now.total - prev.total) * 100) / 100)
+                                 : 'أقل بـ ' + fmt(Math.round((prev.total - now.total) * 100) / 100)) + ' ج.م</div>';
+    }
+    h += '</section>';
+    cards.push(h);
+
+    /* 2) التصنيفات: من الأكبر للأصغر، مبلغ ونسبة وبار */
+    var rows = Object.keys(now.byCat).map(function (id) { return { id: id, v: now.byCat[id] }; })
+      .filter(function (r) { return r.v > 0; })
+      .sort(function (x, y) { return y.v - x.v; });
+    var catCard = '<section class="card"><div class="card-head"><h2>التصنيفات</h2>' +
+      '<span class="muted">' + rows.length + ' تصنيف</span></div>';
+    if (!rows.length) {
+      catCard += '<p class="empty">مفيش مصروفات في ' + esc(name) + '.</p>';
     } else {
-      ic += '<p class="rp-big' + (leftM < 0 ? ' rp-up' : '') + '">' + fmt(leftM) + ' ج.م</p>' +
-        '<p class="rp-line">دخلك <b>' + fmt(incM) + ' ج.م</b> وصرفت <b>' + fmt(now.total) + ' ج.م</b>، ' +
-        (leftM >= 0
-          ? ('فاضل معاك <b>' + fmt(leftM) + ' ج.م</b> يعني ' + Math.round(leftM / incM * 100) + '% من دخلك.')
-          : ('يعني صرفت أكتر من دخلك بـ <b>' + fmt(Math.abs(leftM)) + ' ج.م</b>.')) + '</p>';
-    }
-    ic += '</section>';
-    cards.push(ic);
-
-    var activePlan = planForCurrentMonth();
-    var actualTotal = activePlan ? activePlan.spent : now.total;
-    if (days > 0 && actualTotal > 0) {
-      var perDay = actualTotal / days;
-      var projected = activePlan ? activePlan.expected : perDay * dim;
-      cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2>' +
-        '<span class="muted">يوم ' + days + ' من ' + dim + '</span></div>' +
-        '<p class="rp-big">' + fmt(perDay) + ' ج.م في اليوم</p>' +
-        '<p class="rp-line">' + (activePlan ? 'تقدير المصروفات والادخار لنهاية ' + name + ' مع الالتزامات ' : 'على المعدل ده، ' + name + ' هيقفل على ') + '<b>' + fmt(projected) + ' ج.م</b>.</p>' +
-        '</section>');
-    } else if (days > 0) {
-      cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2></div>' +
-        '<p class="rp-line">مفيش مصروفات في ' + name + ' لحد دلوقتي، فمفيش معدل أحسبه.</p></section>');
-    } else {
-      cards.push('<section class="card"><div class="card-head"><h2>معدل الصرف</h2></div>' +
-        '<p class="rp-line">' + name + ' لسه ما بدأش.</p></section>');
-    }
-
-    var goal = goalAmount();
-    if (goal > 0) {
-      var savedNow = activePlan ? activePlan.saved : savedIn(viewMonth);
-      var dimS = daysInMonth(viewMonth);
-      var dS = daysElapsed(viewMonth);
-      var expected = dimS > 0 ? Math.round(goal * dS / dimS) : 0;
-      var sc = '<section class="card"><div class="card-head"><h2>الادخار</h2>' +
-        '<span class="muted">هدفك ' + fmt(goal) + ' ج.م</span></div>';
-      if (savedNow >= goal) {
-        sc += '<p class="rp-big">' + fmt(savedNow) + ' ج.م</p>' +
-          '<p class="rp-line">هدف ' + name + ' اتغطى كامل ✓ لو كمّلت كده كل شهر يبقى تمام.</p>';
-      } else if (dS === 0) {
-        sc += '<p class="rp-line">' + name + ' لسه ما بدأش، فمفيش حاجة أحسبها.</p>';
-      } else {
-        if (incomeTotal(viewMonth) > 0) {
-          sc += '<p class="rp-line">وفّرت ' + Math.round(savedNow / incomeTotal(viewMonth) * 100) + '% من دخل الشهر لحد دلوقتي.</p>';
-        }
-        var gap = Math.round((goal - savedNow) * 100) / 100;
-        sc += '<p class="rp-big">' + fmt(savedNow) + ' ج.م</p>' +
-          '<p class="rp-line">عشان توصل للهدف، المفروض تكون وفّرت <b>' + fmt(expected) + ' ج.م</b> لحد يوم ' +
-          dS + '، وفاضل <b>' + fmt(gap) + ' ج.م</b>.</p>' +
-          '<p class="rp-tip">' + (savedNow >= expected
-            ? 'ماشي في السكة، إنت أحسن من المعدل المطلوب.'
-            : 'إنت ورا المعدل المطلوب بـ ' + fmt(Math.round((expected - savedNow) * 100) / 100) +
-              ' ج.م. سجّل ' + fmt(gap) + ' ج.م في تصنيف تحويلات/ادخار قبل آخر الشهر وتوصل.') + '</p>';
-      }
-      sc += '</section>';
-      cards.push(sc);
-    }
-
-    var lim = state.limits || {};
-    var limIds = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catById(k).id === k; });
-    if (limIds.length) {
-      var overRows = limIds.map(function (id) {
-        return { id: id, over: catSpent(viewMonth, id) - lim[id] };
-      }).filter(function (r) { return r.over > 0.5; }).sort(function (x, y) { return y.over - x.over; });
-      var lc = '<section class="card"><div class="card-head"><h2>الحدود</h2><span class="muted">' + name + '</span></div>';
-      if (!overRows.length) {
-        lc += '<p class="rp-line">مفيش تصنيف عدّى حده في ' + name + '. ماشي في السليم.</p>';
-      } else {
-        lc += overRows.map(function (r) {
-          var c = catById(r.id);
-          return '<div class="rp-cat"><span>' + c.em + ' ' + esc(c.short || c.name) + '</span>' +
-            '<span class="lim-bad">عدّيت بـ ' + fmt(r.over) + ' ج.م</span></div>';
-        }).join('');
-        lc += '<p class="rp-tip">أول ما تعدّي حد تصنيف، أنا بنبهك في نفس اللحظة اللي بتسجل فيها.</p>';
-      }
-      lc += '</section>';
-      cards.push(lc);
-    }
-
-    var cmp = '<section class="card"><div class="card-head"><h2>المقارنة</h2></div>' +
-      '<p class="rp-big">' + fmt(now.total) + ' ج.م</p>' +
-      '<p class="rp-line">مقابل ' + fmt(prev.total) + ' ج.م في ' + monthName(prevKey) + ': ' +
-      diffLine(now.total, prev.total, monthName(prevKey)) + '</p>';
-    if (prev2.total > 0) {
-      cmp += '<p class="rp-line">ومقابل ' + fmt(prev2.total) + ' ج.م في ' + monthName(prev2Key) + ': ' +
-        diffLine(now.total, prev2.total, monthName(prev2Key)) + '</p>';
-    } else {
-      cmp += '<p class="rp-line">' + monthName(prev2Key) + ' فيه ' + fmt(prev2.total) + ' ج.م بس، فمش هقارن بيه.</p>';
-    }
-    cmp += '</section>';
-    cards.push(cmp);
-
-    var catRows = Object.keys(now.byCat).map(function (id) {
-      return { id: id, v: now.byCat[id] };
-    }).sort(function (x, y) { return y.v - x.v; }).slice(0, 3);
-    var top3 = '<section class="card"><div class="card-head"><h2>أكبر 3 تصنيفات</h2>' +
-      '<span class="muted">' + name + '</span></div>';
-    if (!catRows.length) {
-      top3 += '<p class="rp-line">مفيش تصنيفات في ' + name + '.</p>';
-    } else {
-      top3 += catRows.map(function (r) {
+      catCard += '<div class="bd-list">' + rows.map(function (r) {
         var c = catById(r.id);
         var pct = now.total > 0 ? Math.round(r.v / now.total * 100) : 0;
-        return '<div class="rp-cat"><span>' + c.em + ' ' + esc(c.name) + '</span>' +
-          '<span>' + fmt(r.v) + ' ج.م · ' + pct + '%</span></div>';
-      }).join('');
+        return '<div class="bd-row">' +
+          '<div class="bd-top"><b>' + c.em + ' ' + esc(c.short || c.name) + '</b>' +
+          '<span>' + fmt(r.v) + ' ج.م · ' + pct + '%</span></div>' +
+          '<div class="bar"><i style="width:' + Math.max(2, pct) + '%"></i></div>' +
+          '</div>';
+      }).join('') + '</div>';
     }
-    top3 += '</section>';
-    cards.push(top3);
+    catCard += '</section>';
+    cards.push(catCard);
 
-    var deltas = [];
-    var ids = {};
-    Object.keys(now.byCat).forEach(function (k) { ids[k] = 1; });
-    Object.keys(prev.byCat).forEach(function (k) { ids[k] = 1; });
-    Object.keys(ids).forEach(function (k) {
-      deltas.push({ id: k, d: (now.byCat[k] || 0) - (prev.byCat[k] || 0) });
-    });
-    deltas.sort(function (x, y) { return y.d - x.d; });
-    var biggest = deltas.length && deltas[0].d > 0.5 ? deltas[0] : null;
-
-    if (prev.count === 0) {
-      cards.push('<section class="card"><div class="card-head"><h2>أكبر زيادة</h2></div>' +
-        '<p class="rp-line">' + monthName(prevKey) + ' مفيهوش مصروفات، فمش هقدر أقول إيه اللي زاد. سجّل شهرين على الأقل عشان المقارنة تبان.</p></section>');
-      cards.push('<section class="card"><div class="card-head"><h2>توصية</h2></div>' +
-        '<p class="rp-tip">لسه مفيش تاريخ كفاية للنصيحة. لما يبقى عندك شهرين ببيانات هقولك على التصنيف اللي زاد ولو رجعته توفر كام.</p></section>');
-    } else {
-      var growCard = '<section class="card"><div class="card-head"><h2>أكبر زيادة</h2></div>';
-      if (biggest) {
-        var bc = catById(biggest.id);
-        growCard += '<p class="rp-big rp-up">' + bc.em + ' ' + esc(bc.name) + '</p>' +
-          '<p class="rp-line">زادت <b>' + fmt(biggest.d) + ' ج.م</b> عن ' + monthName(prevKey) + '.</p>';
+    /* 3) العربية */
+    var carSpend = carSpendInMonth(mk);
+    var lf = latestFillSummary();
+    if (carSpend.count > 0 || lf.completed) {
+      var carCard = '<section class="card"><div class="card-head"><h2>العربية</h2>' +
+        '<span class="muted">' + fmt(carSpend.total) + ' ج.م</span></div>';
+      if (lf.completed) {
+        var cons = Math.round(lf.completed.row.d.litres / lf.completed.dist.km * 100 * 10) / 10;
+        carCard += '<div class="kv"><span>آخر تفويلة</span><b>' + esc(labelDate(lf.completed.row.exp.date)) + '</b></div>' +
+          '<div class="kv"><span>الاستهلاك</span><b>' + cons + ' لتر/100كم</b></div>' +
+          '<div class="kv"><span>تكلفة الكيلو</span><b>' + fmt(fillCpk(lf.completed.row.exp, lf.completed.dist)) + ' ج.م</b></div>';
       } else {
-        growCard += '<p class="rp-line">مفيش تصنيف زاد عن ' + monthName(prevKey) + '. كل التصنيفات زي ما هي أو أقل.</p>';
+        carCard += '<p class="rp-line muted">لسه مفيش تفويلة اتقفلت بقراءة اللي بعدها.</p>';
       }
-      growCard += '</section>';
-      cards.push(growCard);
-
-      var tips = '';
-      if (biggest) {
-        var c2 = catById(biggest.id);
-        tips += '<p class="rp-tip">لو رجّعت ' + esc(c2.name) + ' لمستوى ' + monthName(prevKey) +
-          ' توفر ~' + fmt(biggest.d) + ' ج.م.</p>';
-      }
-      var positive = deltas.filter(function (x) { return x.d > 0.5; });
-      if (positive.length > 1) {
-        var other = positive[1];
-        var oc = catById(other.id);
-        tips += '<p class="rp-tip">و' + esc(oc.name) + ' زادت ' + fmt(other.d) + ' ج.م برضه، لو رجّعتها توفر نفس المبلغ.</p>';
-      }
-      if (!tips) {
-        tips = '<p class="rp-tip">مصروفك في ' + name + ' ' +
-          (now.total <= prev.total ? 'أقل من ' + monthName(prevKey) + ' بـ ' + fmt(prev.total - now.total) + ' ج.م، كمّل كده.'
-            : 'قرّب من ' + monthName(prevKey) + '.') + '</p>';
-      }
-      cards.push('<section class="card"><div class="card-head"><h2>توصية</h2></div>' + tips + '</section>');
+      carCard += '</section>';
+      cards.push(carCard);
     }
 
     el.reportBox.innerHTML = cards.join('');
@@ -3073,6 +2955,25 @@
       y += size + (gap === undefined ? 12 : gap);
     }
     function rule() { need(26); ctx.fillStyle = '#e3eae9'; ctx.fillRect(PAD, y, W - 2 * PAD, 2); y += 22; }
+    function barRow(left, right, pct, size) {
+      need(size + 34);
+      ctx.font = '600 ' + size + 'px system-ui, Tahoma, Arial';
+      ctx.fillStyle = '#0f1f1d';
+      ctx.textAlign = 'right';
+      ctx.fillText(left, W - PAD, y);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f766e';
+      ctx.fillText(right, PAD, y);
+      ctx.textAlign = 'right';
+      y += size + 8;
+      var bw = W - 2 * PAD;
+      ctx.fillStyle = '#e9efee';
+      ctx.fillRect(PAD, y, bw, 8);
+      var w2 = Math.max(6, Math.round(bw * Math.min(100, Math.max(0, pct)) / 100));
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(W - PAD - w2, y, w2, 8);
+      y += 8 + 14;
+    }
 
     newPage();
     pdfHeader(ctx, W, PAD, 'A.S tools', 'تقرير ' + monthName(mk));
@@ -3080,70 +2981,77 @@
     rule();
 
     var stats = monthStats(mk);
-    line('إجمالي المصروف', 34, '700', '#0f1f1d', 4);
-    line(fmt(stats.total) + ' ج.م · ' + stats.count + ' مصروف', 30, '400', '#0f766e', 18);
     var inc = incomeTotal(mk);
+    var left = Math.round((inc - stats.total) * 100) / 100;
+
+    line(monthName(mk), 40, '700', '#0f1f1d', 6);
+    pair('صرفت', fmt(stats.total) + ' ج.م', 32, '#0f1f1d', 8);
     if (inc > 0) {
-      var left = Math.round((inc - stats.total) * 100) / 100;
-      pair('الدخل', fmt(inc) + ' ج.م', 28);
-      pair('الباقي معاك', fmt(left) + ' ج.م', 28, left < 0 ? '#c0392b' : '#0f766e');
+      pair('دخلك', fmt(inc) + ' ج.م', 28, '#0f766e', 8);
+      pair('الباقي معاك', fmt(left) + ' ج.م', 28, left < 0 ? '#c0392b' : '#0f766e', 8);
+    }
+    var prevK = shiftMonth(mk, -1);
+    var prevS = monthStats(prevK);
+    if (prevS.total > 0) {
+      line('مقارنة بـ ' + monthName(prevK) + ': ' +
+        (stats.total >= prevS.total ? 'أكتر بـ ' + fmt(Math.round((stats.total - prevS.total) * 100) / 100)
+                                    : 'أقل بـ ' + fmt(Math.round((prevS.total - stats.total) * 100) / 100)) + ' ج.م',
+        22, '400', '#647673', 10);
     }
     rule();
 
-    line('التوزيع على التصنيفات', 32, '700', '#0f1f1d', 14);
+    line('التصنيفات', 32, '700', '#0f1f1d', 12);
     var rows = CATS.map(function (c) { return { c: c, v: stats.byCat[c.id] || 0 }; })
       .filter(function (r) { return r.v > 0; })
       .sort(function (x, z) { return z.v - x.v; });
     if (!rows.length) {
-      line('مفيش مصروفات في ' + monthName(mk) + '.', 26, '400', '#647673', 12);
-    } else {
-      rows.forEach(function (r) {
-        var pct = stats.total > 0 ? Math.round(r.v / stats.total * 100) : 0;
-        pair(r.c.name + ' · ' + pct + '%', fmt(r.v) + ' ج.م', 26);
-      });
+      line('مفيش مصروفات في ' + monthName(mk) + '.', 24, '400', '#647673', 10);
     }
+    rows.forEach(function (r) {
+      var pct = stats.total > 0 ? Math.round(r.v / stats.total * 100) : 0;
+      barRow(r.c.em + ' ' + r.c.name, fmt(r.v) + ' ج.م · ' + pct + '%', pct, 26);
+    });
     rule();
 
-    var goal = goalAmount();
-    if (goal > 0) {
-      var saved = savedIn(mk);
-      pair('هدف الادخار', fmt(goal) + ' ج.م', 26);
-      pair('اللي وفّرته', fmt(saved) + ' ج.م (' + Math.round(saved / goal * 100) + '%)', 26);
-      rule();
-    }
-
-    var lim = state.limits || {};
-    var over = Object.keys(lim).filter(function (k) { return lim[k] > 0 && catSpent(mk, k) > lim[k]; });
-    if (over.length) {
-      line('عدّيت حدود', 30, '700', '#c0392b', 10);
-      over.forEach(function (k) {
-        var c = catById(k);
-        pair(c.name + ' (الحد ' + fmt(lim[k]) + ')', '+' + fmt(Math.round((catSpent(mk, k) - lim[k]) * 100) / 100) + ' ج.م', 25, '#c0392b');
-      });
-      rule();
-    }
-
-    var carRows = carFillRows().filter(function (r) { return r.actualDate.slice(0, 7) === mk; });
-    var svcRows = carOf().services.filter(function (s) { return s.date.slice(0, 7) === mk; });
-    if (carRows.length || svcRows.length) {
+    var spend = carSpendInMonth(mk);
+    var lf2 = latestFillSummary();
+    if (spend.count > 0 || lf2.completed) {
       line('العربية', 32, '700', '#0f1f1d', 12);
-      var cs = carStats();
-      var spend = carSpendInMonth(mk);
       pair('مصروف العربية الشهر ده', fmt(spend.total) + ' ج.م', 26);
-      if (cs.avg !== null) {
-        pair('متوسط الاستهلاك', cs.avg + ' لتر/100كم', 26);
-        pair('تكلفة الكيلو', fmt(cs.cpk) + ' ج.م/كم', 26);
+      if (lf2.completed) {
+        var cons2 = Math.round(lf2.completed.row.d.litres / lf2.completed.dist.km * 100 * 10) / 10;
+        pair('آخر تفويلة · ' + labelDate(lf2.completed.row.exp.date), cons2 + ' لتر/100كم', 26);
+        pair('تكلفة كيلو آخر تفويلة', fmt(fillCpk(lf2.completed.row.exp, lf2.completed.dist)) + ' ج.م/كم', 26);
       } else {
-        line('الاستهلاك مش محسوب: مفيش تفويلة اتقفلت بقراءة اللي بعدها.', 24, '400', '#647673', 10);
+        line('لسه مفيش تفويلة اتقفلت بقراءة اللي بعدها.', 24, '400', '#647673', 10);
       }
-      carRows.forEach(function (r) {
-        var d = fillDistance(r.d, r.actualDate);
-        var tail = d.state === 'ok' ? (fmt(d.km) + ' كم') : (d.state === 'waiting' ? 'مستني التفويلة الجاية' : '—');
-        pair('⛽ ' + labelDate(r.actualDate) + ' · ' + tail, fmt(r.exp.amount) + ' ج.م', 24);
+      rule();
+    }
+
+    var goal2 = goalAmount();
+    if (goal2 > 0) {
+      var saved2 = savedIn(mk);
+      var pctG = Math.min(100, Math.round(saved2 / goal2 * 100));
+      line('الادخار', 32, '700', '#0f1f1d', 12);
+      barRow('وفّرت ' + fmt(saved2) + ' ج.م من ' + fmt(goal2) + ' ج.م', pctG + '%', pctG, 26);
+      rule();
+    }
+
+    var lim2 = state.limits || {};
+    var limRows2 = Object.keys(lim2).filter(function (k) { return lim2[k] > 0 && catById(k).id === k; })
+      .map(function (k) { var s = catSpent(mk, k); return { id: k, s: s, l: lim2[k], r: s / lim2[k] }; })
+      .filter(function (x) { return x.r >= 0.85; })
+      .sort(function (x, y) { return y.r - x.r; });
+    if (limRows2.length) {
+      line('الحدود', 32, '700', '#0f1f1d', 12);
+      limRows2.forEach(function (x) {
+        var c = catById(x.id);
+        var rest = Math.round((x.l - x.s) * 100) / 100;
+        pair(c.name + ' (الحد ' + fmt(x.l) + ')',
+          rest >= 0 ? ('فاضل ' + fmt(rest) + ' ج.م') : ('عدّيت بـ ' + fmt(Math.abs(rest)) + ' ج.م'),
+          25, rest >= 0 ? '#b45309' : '#c0392b');
       });
-      svcRows.forEach(function (s) {
-        pair('🔧 ' + s.what + ' · ' + labelDate(s.date), fmt(s.cost) + ' ج.م', 24);
-      });
+      rule();
     }
 
     need(40);
