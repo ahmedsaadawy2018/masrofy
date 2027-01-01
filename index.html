@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=54">
+<link rel="stylesheet" href="styles.css?v=55">
 <link rel="stylesheet" href="maps.css?v=54">
 </head>
 <body>
@@ -432,21 +432,24 @@
       <button type="button" class="msnav-btn" id="prevMonth2" aria-label="الشهر اللي فات">&#8249;</button>
       <div class="msnav-mid">
         <span id="sumMonthLabel2" class="ms-lbl"></span>
-        <span class="ms-val"><b id="sumTotal2">0</b> ج.م · <span id="sumCount2">0</span> مصروف</span>
+        <span class="ms-val" hidden><b id="sumTotal2">0</b> ج.م · <span id="sumCount2">0</span> مصروف</span>
       </div>
       <button type="button" class="msnav-btn" id="nextMonth2" aria-label="الشهر اللي جاي">&#8250;</button>
     </div>
 
     <button type="button" id="serviceDuplicateNoticeSummary" class="service-duplicate-notice" hidden>⚠️ فيه صيانة محتمل تكون متحسبّة مرتين — راجعها</button>
+
+    <div id="reportBox"></div>
+
+    <div id="savingSlot" hidden></div>
+
+    <div id="limitsSlot"></div>
     <section class="card spending-insights" id="spendingInsights" aria-label="تحليل الصرف الشهري">
       <div class="card-head"><h2>📊 تحليل الصرف الشهري</h2><label class="si-year">السنة <select id="insightsYear" aria-label="سنة تحليل الصرف"></select></label></div>
       <div id="insightsBody" aria-live="polite"></div>
     </section>
 
-    <div id="savingSlot" hidden></div>
-    <div id="reportBox"></div>
-
-    <section class="card">
+    <section class="card" hidden>
       <div class="card-head">
         <h2>ملخص الشهر</h2>
         <span class="muted" id="sumMonthLabel"></span>
@@ -458,7 +461,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" hidden>
       <div class="card-head"><h2>التوزيع على التصنيفات</h2></div>
       <details class="local-filter" data-local-filter="sum">
   <summary>🔎 فلترة تفاصيل المصروفات</summary><div class="lf-grid"><label class="lf-field" for="lf-sum-q">بحث<input type="search" id="lf-sum-q" placeholder="اكتب كلمة..." autocomplete="off"></label><label class="lf-field" for="lf-sum-cat">التصنيف<select id="lf-sum-cat"><option value="">الكل</option></select></label><label class="lf-field" for="lf-sum-from">من تاريخ<input type="date" id="lf-sum-from" ></label><label class="lf-field" for="lf-sum-to">إلى تاريخ<input type="date" id="lf-sum-to" ></label></div>
@@ -466,8 +469,6 @@
 </details><p class="lf-result" id="lf-sum-result" aria-live="polite"></p>
       <div id="catBreakdown" class="breakdown"></div>
     </section>
-
-    <div id="limitsSlot"></div>
 
     <section class="card">
       <div class="card-head"><h2>تصدير PDF</h2><span class="muted" id="pdfMonthLbl"></span></div>
@@ -626,7 +627,7 @@
 </div>
 
 <script src="recovery.js?v=54"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 <script src="maps.js?v=54"></script>
 </body>
 </html>
